@@ -912,6 +912,27 @@ final class ReunionesUI
             $html .= $grupo($k, $g['t'], $g['ic'], $g['ids'], $tono, 'Todo el equipo', $abierto, ' data-inv-equipo="' . e($k) . '"');
         }
 
+        // Los grupos de correo (Buzones → Grupos: @uae, @devs…): sus integrantes que están en el panel
+        if (!class_exists('CPanel') && is_file(__DIR__ . '/../integrations/CPanel.php')) require_once __DIR__ . '/../integrations/CPanel.php';
+        if (class_exists('CPanel')) {
+            $porCorreo = [];
+            foreach ($miembros as $m) {
+                foreach (array_merge([(string)($m['email'] ?? '')], MiembroRepo::correosAvisos($m)) as $c) {
+                    if (($c = strtolower(trim($c))) !== '') $porCorreo[$c] = (int)$m['id'];
+                }
+            }
+            foreach (CPanel::grupos() as $g) {
+                $ids = [];
+                foreach ((array)($g['integrantes'] ?? []) as $c) if (isset($porCorreo[strtolower(trim((string)$c))])) $ids[$porCorreo[strtolower(trim((string)$c))]] = true;
+                $ids = array_keys($ids);
+                usort($ids, fn($a, $b) => strcasecmp((string)$miembros[$a]['nombre'], (string)$miembros[$b]['nombre']));
+                $alias = '@' . strstr((string)$g['direccion'], '@', true);
+                $abierto = (bool)array_filter($ids, fn($id) => isset($sel[$id])) && !$conProyecto;
+                $html .= $grupo('g' . (int)$g['id'], $alias . ' · ' . (string)$g['nombre'], UI::icono('ds-correo'), $ids, 'azul', 'Todo el grupo', $abierto,
+                    ' data-inv-correo="' . e((string)$g['direccion']) . '"');
+            }
+        }
+
         $total = count($miembros);
         $nSel = count(array_filter(array_keys($sel), fn($i) => isset($miembros[$i])));
         $requerido = !empty($op['requerido']);
@@ -920,7 +941,7 @@ final class ReunionesUI
             . '<span>Invitados</span>'
             . '<div class="inv" data-inv>'
             . '<div class="inv-barra">'
-            . '<label class="inv-buscar">' . UI::icono('ds-buscar') . '<input type="search" class="inv-buscar__in" placeholder="Buscar persona o equipo" autocomplete="off" aria-label="Buscar a quién invitar" data-inv-buscar></label>'
+            . '<label class="inv-buscar">' . UI::icono('ds-buscar') . '<input type="search" class="inv-buscar__in" placeholder="Buscar persona, equipo o grupo (@uae)" autocomplete="off" aria-label="Buscar a quién invitar" data-inv-buscar></label>'
             . '<button type="button" class="inv-todos" data-inv-todos aria-pressed="' . ($total && $nSel === $total ? 'true' : 'false') . '" aria-label="Invitar a todos" data-ds-tip="Invitar a todos">'
             . UI::icono('ds-usuarios') . '<span class="inv-todos__t">Todos</span></button>'
             . '</div>'

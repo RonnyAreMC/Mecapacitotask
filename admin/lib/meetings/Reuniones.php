@@ -417,13 +417,48 @@ class Reuniones
     {
         $activas = array_keys(Zoom::activas()) ?: [Zoom::PRINCIPAL];
         $orden = $pedida !== '' && in_array($pedida, $activas, true) ? [$pedida] : $activas;
+        // 1) Con margen: una licencia donde la reunión anterior pueda alargarse sin
+        //    dejar fuera a esta (ni esta a la siguiente). Así la de 12 a 1 no va en la
+        //    misma cuenta que la de 11 a 12 si hay otra libre.
+        $colchon = self::colchon();
+        if ($colchon > 0 && ($t0 = strtotime($inicio)) !== false) {
+            $conMargen = date(str_contains($inicio, 'T') ? 'Y-m-d\TH:i' : 'Y-m-d H:i', $t0 - $colchon * 60);
+            foreach ($orden as $id) {
+                if (!self::choqueZoom($conMargen, $duracion + 2 * $colchon, $dias, $hasta, $excluirId, $id)) return ['cuenta' => $id, 'choques' => [], 'pegada' => null];
+            }
+        }
+        // 2) Sin margen: se puede, pero queda pegada a otra reunión de la misma licencia (se avisa)
         $choques = [];
         foreach ($orden as $id) {
             $c = self::choqueZoom($inicio, $duracion, $dias, $hasta, $excluirId, $id);
-            if (!$c) return ['cuenta' => $id, 'choques' => $choques];
+            if (!$c) {
+                $pegada = $colchon > 0 && isset($conMargen) ? self::choqueZoom($conMargen, $duracion + 2 * $colchon, $dias, $hasta, $excluirId, $id) : null;
+                return ['cuenta' => $id, 'choques' => $choques, 'pegada' => $pegada];
+            }
             $choques[$id] = $c;
         }
-        return ['cuenta' => null, 'choques' => $choques];
+        return ['cuenta' => null, 'choques' => $choques, 'pegada' => null];
+    }
+
+    /**
+     * Minutos de margen entre dos reuniones de la misma licencia de Zoom (Config
+     * 'reuniones' → colchon_zoom; de fábrica 30): si la anterior se alarga, la
+     * siguiente no se queda sin poder empezar. 0 = sin margen.
+     */
+    public static function colchon(): int
+    {
+        $c = (array)(Config::get('reuniones') ?? []);
+        return max(0, min(120, (int)($c['colchon_zoom'] ?? 30)));
+    }
+
+    /** El aviso cuando quedó pegada a otra reunión de la misma licencia ('' si no). */
+    public static function textoPegada(array $libre): string
+    {
+        $c = $libre['pegada'] ?? null;
+        if (!$c) return '';
+        return ' Ojo: queda en ' . Zoom::nombre((string)$libre['cuenta']) . ' muy cerca de «' . (string)($c['reunion']['tema'] ?? 'otra reunión') . '» ('
+            . date('H:i', (int)$c['inicio']) . '–' . date('H:i', (int)$c['fin']) . '): si esa se alarga, esta no podrá empezar a tiempo. '
+            . (count(Zoom::activas()) > 1 ? 'Ninguna otra licencia está libre con margen; si puedes, muévela ' . self::colchon() . ' minutos.' : 'Si puedes, déjale ' . self::colchon() . ' minutos de margen.');
     }
 
     /**

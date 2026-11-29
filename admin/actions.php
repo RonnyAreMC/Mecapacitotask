@@ -5393,7 +5393,8 @@ switch ($accion) {
         redirigir($volver, $donde
             . ($porWa     ? ' ' . $porWa . ' aviso(s) por WhatsApp en camino.' : '')
             . ($avisados  ? ' ' . $avisados . ' invitado(s) notificado(s) por correo.' : '')
-            . ($agendados ? ' Agendada en ' . $agendados . ' calendario(s).' : ''));
+            . ($agendados ? ' Agendada en ' . $agendados . ' calendario(s).' : '')
+            . (isset($libreZ) ? Reuniones::textoPegada($libreZ) : ''));
 
     case 'reunion_agenda':
         // El selector de hora: lo que Zoom ya tiene ese día, para pintar en gris los cuartos ocupados
@@ -5591,7 +5592,8 @@ switch ($accion) {
         redirigir($volver, 'Reunión actualizada.'
             . ($cambiaCuenta ? ' Pasó a ' . Zoom::nombre($cuentaE) . ': el enlace cambió y se avisó a los invitados.' : '')
             . ($porWa ? ' ' . $porWa . ' aviso(s) por WhatsApp en camino.' : '')
-            . ($avisados ? ' ' . $avisados . ' invitado(s) nuevo(s) notificado(s) por correo.' : ''));
+            . ($avisados ? ' ' . $avisados . ' invitado(s) nuevo(s) notificado(s) por correo.' : '')
+            . (isset($libreE) && is_array($libreE) ? Reuniones::textoPegada($libreE) : ''));
 
     case 'reunion_transcripcion':
         // Descarga la transcripción de la reunión como .md con contexto, para
