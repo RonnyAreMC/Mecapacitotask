@@ -917,9 +917,14 @@ final class ReunionesUI
         if (class_exists('CPanel')) {
             $porCorreo = [];
             foreach ($miembros as $m) {
-                foreach (array_merge([(string)($m['email'] ?? '')], MiembroRepo::correosAvisos($m)) as $c) {
-                    if (($c = strtolower(trim($c))) !== '') $porCorreo[$c] = (int)$m['id'];
+                foreach (array_merge([(string)($m['email'] ?? '')], MiembroRepo::correosAvisos($m), MiembroRepo::gitEmailsDe($m)) as $c) {
+                    if (($c = strtolower(trim((string)$c))) !== '') $porCorreo[$c] = (int)$m['id'];
                 }
+            }
+            // El correo de la empresa de cada uno: el que conectó en el Correo del panel (lo mismo que Buzones)
+            foreach ((new JsonStore('correo_cuentas'))->all() as $cc) {
+                $em = strtolower(trim((string)($cc['email'] ?? '')));
+                if ($em !== '' && !isset($porCorreo[$em]) && isset($miembros[(int)($cc['miembro_id'] ?? 0)])) $porCorreo[$em] = (int)$cc['miembro_id'];
             }
             foreach (CPanel::grupos() as $g) {
                 $ids = [];
