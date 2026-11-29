@@ -456,9 +456,10 @@ class Reuniones
     {
         $c = $libre['pegada'] ?? null;
         if (!$c) return '';
-        return ' Ojo: queda en ' . Zoom::nombre((string)$libre['cuenta']) . ' muy cerca de «' . (string)($c['reunion']['tema'] ?? 'otra reunión') . '» ('
+        $tema = trim((string)($c['reunion']['topic'] ?? $c['reunion']['tema'] ?? '')) ?: 'otra reunión';
+        return ' Ojo: queda en ' . Zoom::nombre((string)$libre['cuenta']) . ' pegada a «' . $tema . '» ('
             . date('H:i', (int)$c['inicio']) . '–' . date('H:i', (int)$c['fin']) . '): si esa se alarga, esta no podrá empezar a tiempo. '
-            . (count(Zoom::activas()) > 1 ? 'Ninguna otra licencia está libre con margen; si puedes, muévela ' . self::colchon() . ' minutos.' : 'Si puedes, déjale ' . self::colchon() . ' minutos de margen.');
+            . (count(Zoom::activas()) > 1 ? 'Si puedes, pásala a otra licencia o muévela ' . self::colchon() . ' minutos.' : 'Si puedes, déjale ' . self::colchon() . ' minutos de margen.');
     }
 
     /**
