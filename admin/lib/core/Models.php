@@ -913,7 +913,26 @@ class MiembroRepo
         }
         $login = strtolower(trim((string)($m['email'] ?? '')));
         if ($login !== '') $out[] = $login;
+        // El correo de la empresa que conectó en el Correo del panel (muchos firman sus commits con ese)
+        foreach (self::correosEmpresa()[(int)($m['id'] ?? 0)] ?? [] as $e) $out[] = $e;
         return array_values(array_unique($out));
+    }
+
+    private static ?array $correosEmpresa = null;
+
+    /** [miembro_id => [correos]] de las cuentas conectadas en el Correo del panel (correo_cuentas). */
+    private static function correosEmpresa(): array
+    {
+        if (self::$correosEmpresa !== null) return self::$correosEmpresa;
+        $map = [];
+        try {
+            foreach ((new JsonStore('correo_cuentas'))->all() as $cc) {
+                $e = strtolower(trim((string)($cc['email'] ?? '')));
+                $mid = (int)($cc['miembro_id'] ?? 0);
+                if ($e !== '' && $mid > 0) $map[$mid][] = $e;
+            }
+        } catch (\Throwable $e) { /* sin Correo: nada que sumar */ }
+        return self::$correosEmpresa = $map;
     }
 
     /** Clave de equipo valida (si no existe, el primero del catalogo). */

@@ -132,6 +132,7 @@ class GitHub
                     'email'  => strtolower((string)($x['commit']['author']['email'] ?? '')),
                     'fecha'  => substr((string)($x['commit']['author']['date'] ?? ''), 0, 10),
                     'url'    => (string)($x['html_url'] ?? ''),
+                    'merge'  => count((array)($x['parents'] ?? [])) > 1,   // un merge no se cuenta en los aportes
                 ];
             }
             if (count($lista) < $porPagina) break;      // no hay mas

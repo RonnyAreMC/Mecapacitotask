@@ -95,6 +95,9 @@ $guiaApi = "## InnoTech Hub: mis tareas (API)\n\n"
     . "  La respuesta trae el #id de cada tarea creada.\n"
     . "- Asociar un commit (y, si se quiere, cambiar el estado en la misma llamada):\n"
     . "  curl -s -X POST -H \"\$AUTH\" -H \"Content-Type: application/json\" -d '{\"id\":812,\"sha\":\"<sha>\",\"mensaje\":\"<mensaje>\",\"repo\":\"<repo>\",\"estado\":\"revision\"}' \"\$API?r=commit\"\n"
+    . "- Asociar muchos commits de una vez (lo de meses atrás), SIN mover las tareas (hasta 300 por llamada):\n"
+    . "  curl -s -X POST -H \"\$AUTH\" -H \"Content-Type: application/json\" -d @commits.json \"\$API?r=commits\"\n"
+    . "  commits.json: {\"commits\":[{\"id\":812,\"sha\":\"<sha>\",\"mensaje\":\"<mensaje>\",\"repo\":\"<repo>\",\"fecha\":\"2026-09-14\"}]}\n"
     . "- Cambiar el estado:\n"
     . "  curl -s -X POST -H \"\$AUTH\" -H \"Content-Type: application/json\" -d '{\"id\":812,\"estado\":\"hecho\"}' \"\$API?r=estado\"\n"
     . "  Estados: pendiente, progreso, revision, hecho.\n\n"
@@ -109,7 +112,12 @@ $guiaApi = "## InnoTech Hub: mis tareas (API)\n\n"
     . "2. El mensaje de cada commit termina con su #id; después del commit, asócialo con ?r=commit.\n"
     . "3. Hecho pero sin subir al servidor de pruebas: \"revision\". Tras el deploy (lunes y jueves, 22:00): \"hecho\".\n"
     . "4. Un requerimiento suelto se cierra con ?r=req_terminar y una nota clara (qué se hizo y dónde quedó); no lleva commits.\n"
-    . "5. Si la API responde 401, avisa: el token se quitó o se cambió (Mi perfil → Tu asistente de código).\n";
+    . "5. Si la API responde 401, avisa: el token se quitó o se cambió (Mi perfil → Tu asistente de código).\n\n"
+    . "Poner al día los commits de los últimos 3 a 6 meses (una vez, o cuando falten):\n"
+    . "a. Trae mis tareas de ese rango, también las terminadas: ?r=tareas&terminadas=1&desde=<fecha de hace 6 meses>.\n"
+    . "b. Lee mis commits del mismo rango en este repo: git log --author=\"<mi correo>\" --since=\"6 months ago\" --no-merges.\n"
+    . "c. Cada commit va con la tarea de su #id; si no tiene #id, con la tarea cuyo título o rama coincida. Si no es claro, no lo asocies.\n"
+    . "d. Asócialos en lote con ?r=commits (no mueve las tareas). Al final, dime cuántos quedaron sin tarea para crearlas o revisarlas.\n";
 
 $misGitMails = array_values(array_filter(array_map('trim', explode(',', (string)($yo['git_emails'] ?? '')))));
 // A dónde le llegan los avisos (puede ser otro correo que el de entrar)

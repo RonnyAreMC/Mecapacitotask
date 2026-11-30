@@ -216,11 +216,12 @@ final class InformeSemanal
             if (!($miembros === null ? isset($conTareas[$pid]) : in_array($uid, $miembros, true))) continue;   // solo los suyos
             foreach (ProyectoRepo::repos($p) as $rp) {
                 $conRepo++;
-                $cr = Repos::commitsRecientes($rp['url'], 300, $rp['rama'], 10);
+                $diasAtras = max(10, (int)ceil((time() - strtotime($sem['desde'])) / 86400) + 2);   // el primero junta dos semanas
+                $cr = Repos::commitsRecientes($rp['url'], 1000, $rp['rama'], $diasAtras);
                 if (($cr['estado'] ?? '') !== 'ok') { if (($cr['estado'] ?? '') === 'error') $fallas[] = $rp['label']; continue; }
                 foreach ($cr['commits'] as $c) {
                     $f = (string)($c['fecha'] ?? '');
-                    if ($f < $sem['desde'] || $f > $sem['hasta']) continue;
+                    if ($f < $sem['desde'] || $f > $sem['hasta'] || !empty($c['merge'])) continue;
                     $suyo = isset($ids[strtolower((string)($c['login'] ?? ''))]) || isset($ids[strtolower((string)($c['email'] ?? ''))])
                          || isset($ids[mb_strtolower(trim((string)($c['nombre'] ?? '')), 'UTF-8')]);
                     $sha = (string)($c['sha'] ?? '');

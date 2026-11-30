@@ -8,12 +8,15 @@
  *   Cabecera: Authorization: Bearer mch_…   (o X-MCHub-Token: mch_…)
  *
  *   GET  ?r=yo                                   quién soy y qué proyectos veo
- *   GET  ?r=tareas[&todas=1][&proyecto=ID][&estado=…][&q=…][&terminadas=1]
- *                                                mis tareas abiertas (todas=1: las de mis proyectos)
+ *   GET  ?r=tareas[&todas=1][&proyecto=ID][&estado=…][&q=…][&terminadas=1][&desde=AAAA-MM-DD]
+ *                                                mis tareas abiertas (todas=1: las de mis proyectos;
+ *                                                desde: las creadas o terminadas desde esa fecha)
  *   GET  ?r=tarea&id=N                           una tarea con su detalle, historia y commits
  *   GET  ?r=items[&equipo=Beta][&release=R2]     ítems del release (para item_release)
  *   POST ?r=estado   {"id":N, "estado":"revision"}
- *   POST ?r=commit   {"id":N, "sha":"…", "mensaje":"…", "url":"…", "repo":"…", "estado":"…"}
+ *   POST ?r=commit   {"id":N, "sha":"…", "mensaje":"…", "url":"…", "repo":"…", "fecha":"AAAA-MM-DD", "estado":"…"}
+ *   POST ?r=commits  {"commits":[{"id":N, "sha":"…", "mensaje":"…", "url":"…", "repo":"…", "fecha":"…"}, …]}
+ *                    varios de una vez (hasta 300), SIN mover las tareas: para asociar lo de meses atrás
  *   POST ?r=tareas   {"tareas":[…], "validar":true}   el mismo JSON de Planificar
  *
  *   Requerimientos sueltos (sin commits: muchos son de repos que el panel no lee):
@@ -215,6 +218,8 @@ switch ($ruta) {
         if (isset($_GET['estado']) && $fEst === '') apiError('Estado desconocido. Usa: ' . implode(', ', array_keys($estados)) . '.');
         $q = ImportadorTareas::norm((string)($_GET['q'] ?? ''));
         $conTerminadas = !empty($_GET['terminadas']) || ($fEst !== '' && in_array($fEst, $finales, true));
+        $desdeT = (string)($_GET['desde'] ?? '');
+        if ($desdeT !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $desdeT)) apiError('«desde» va como AAAA-MM-DD.');
         $lista = [];
         foreach ($tareasRepo->todas() as $t) {
             $pid = (int)$t['proyecto_id'];
@@ -222,6 +227,7 @@ switch ($ruta) {
             if (!$todas && !TareaRepo::tieneAsignado($t, $yoId)) continue;
             if ($fEst !== '' && ($t['estado'] ?? '') !== $fEst) continue;
             if (!$conTerminadas && in_array($t['estado'] ?? '', $finales, true)) continue;
+            if ($desdeT !== '' && substr((string)($t['creado'] ?? ''), 0, 10) < $desdeT && substr((string)($t['completada_en'] ?? ''), 0, 10) < $desdeT) continue;
             if ($q !== '' && !str_contains(ImportadorTareas::norm('#' . $t['id'] . ' ' . ($t['titulo'] ?? '') . ' ' . strip_tags((string)($t['descripcion'] ?? ''))), $q)) continue;
             if (!puedeVerProyecto($pid)) continue;
             $lista[] = $t;
@@ -268,9 +274,10 @@ switch ($ruta) {
         if ($url !== '' && !preg_match('#^https?://#i', $url)) $url = '';
         $mensaje = mb_substr(trim(strtok((string)($entrada['mensaje'] ?? ''), "\n") ?: ''), 0, 300);
         $commits = array_values(array_filter((array)($t['commits_api'] ?? []), fn($c) => !str_starts_with((string)($c['sha'] ?? ''), substr($sha, 0, 7))));
+        $fechaC = preg_match('/^\d{4}-\d{2}-\d{2}/', (string)($entrada['fecha'] ?? '')) ? substr((string)$entrada['fecha'], 0, 10) : '';
         $commits[] = ['sha' => substr($sha, 0, 40), 'mensaje' => $mensaje, 'url' => $url, 'repo' => mb_substr(trim((string)($entrada['repo'] ?? '')), 0, 80),
-                      'rama' => mb_substr(trim((string)($entrada['rama'] ?? '')), 0, 120), 'autor' => (string)$yo['nombre'], 'fecha' => date('Y-m-d H:i')];
-        $tareasRepo->actualizar((int)$t['id'], ['commits_api' => array_slice($commits, -100)]);
+                      'rama' => mb_substr(trim((string)($entrada['rama'] ?? '')), 0, 120), 'autor' => (string)$yo['nombre'], 'fecha' => date('Y-m-d H:i'), 'fecha_commit' => $fechaC];
+        $tareasRepo->actualizar((int)$t['id'], ['commits_api' => array_slice($commits, -300)]);
         $msg = 'Commit ' . substr($sha, 0, 7) . ' asociado a la tarea #' . (int)$t['id'] . '.';
         if (trim((string)($entrada['estado'] ?? '')) !== '') {
             // Con estado: lo pide quien llama (si puede mover la tarea)
@@ -286,6 +293,45 @@ switch ($ruta) {
             if ($movidas) relAlDia(array_map(fn($mv) => (int)$mv['tarea'], $movidas));
         }
         apiFin(['ok' => true, 'mensaje' => $msg, 'tarea' => $tareaApi($tareasRepo->buscar((int)$t['id']) ?? $t, true)]);
+
+    case 'commits':
+        // Varios commits de una vez (lo de meses atrás): se asocian SIN mover las tareas
+        $exigir('POST');
+        $lista = (array)($entrada['commits'] ?? []);
+        if (!$lista) apiError('Manda {"commits":[{"id":N,"sha":"…","mensaje":"…","url":"…","repo":"…","fecha":"AAAA-MM-DD"}, …]}.');
+        if (count($lista) > 300) apiError('Como máximo 300 commits por llamada; manda el resto en otra.');
+        $res = [];
+        $porTarea = [];
+        foreach (array_values($lista) as $i => $c) {
+            $c = (array)$c;
+            $tid = (int)($c['id'] ?? 0);
+            $sha = strtolower(trim((string)($c['sha'] ?? '')));
+            $t = $tid > 0 ? $tareasRepo->buscar($tid) : null;
+            if (!$t || !puedeVerProyecto((int)$t['proyecto_id'])) { $res[] = ['i' => $i, 'id' => $tid, 'sha' => substr($sha, 0, 7), 'ok' => false, 'error' => 'No existe la tarea o no la ves.']; continue; }
+            if (!$puedeMover($t) && !puedeGestionar((int)$t['proyecto_id'])) { $res[] = ['i' => $i, 'id' => $tid, 'sha' => substr($sha, 0, 7), 'ok' => false, 'error' => 'No es tu tarea.']; continue; }
+            if (!preg_match('/^[0-9a-f]{7,40}$/', $sha)) { $res[] = ['i' => $i, 'id' => $tid, 'sha' => $sha, 'ok' => false, 'error' => 'sha inválido.']; continue; }
+            $url = trim((string)($c['url'] ?? ''));
+            $porTarea[$tid][] = ['sha' => substr($sha, 0, 40), 'mensaje' => mb_substr(trim(strtok((string)($c['mensaje'] ?? ''), "\n") ?: ''), 0, 300),
+                'url' => preg_match('#^https?://#i', $url) ? $url : '', 'repo' => mb_substr(trim((string)($c['repo'] ?? '')), 0, 80),
+                'rama' => mb_substr(trim((string)($c['rama'] ?? '')), 0, 120), 'autor' => (string)$yo['nombre'], 'fecha' => date('Y-m-d H:i'),
+                'fecha_commit' => preg_match('/^\d{4}-\d{2}-\d{2}/', (string)($c['fecha'] ?? '')) ? substr((string)$c['fecha'], 0, 10) : ''];
+            $res[] = ['i' => $i, 'id' => $tid, 'sha' => substr($sha, 0, 7), 'ok' => true];
+        }
+        $nuevos = 0;
+        foreach ($porTarea as $tid => $cs) {
+            $t = $tareasRepo->buscar($tid);
+            $ya = (array)($t['commits_api'] ?? []);
+            $antes = array_map(fn($x) => substr((string)($x['sha'] ?? ''), 0, 7), $ya);
+            foreach ($cs as $c) {
+                if (in_array(substr($c['sha'], 0, 7), $antes, true)) continue;   // ya estaba
+                $ya[] = $c;
+                $antes[] = substr($c['sha'], 0, 7);
+                $nuevos++;
+            }
+            $tareasRepo->actualizar($tid, ['commits_api' => array_slice($ya, -300)]);
+        }
+        apiFin(['ok' => true, 'mensaje' => $nuevos . ' commit(s) nuevos asociados a ' . count($porTarea) . ' tarea(s); los que ya estaban no se repiten. Ninguna tarea cambió de estado.',
+                'resultados' => $res]);
 
     case 'requerimientos':
         $exigir('GET');
@@ -333,7 +379,8 @@ switch ($ruta) {
     default:
         apiFin(['ok' => false, 'error' => 'Ruta desconocida.', 'rutas' => [
             'GET ?r=yo', 'GET ?r=tareas[&todas=1][&proyecto=ID][&estado=…][&q=…][&terminadas=1]', 'GET ?r=tarea&id=N',
-            'GET ?r=items[&equipo=…][&release=…]', 'POST ?r=estado {id, estado}', 'POST ?r=commit {id, sha, mensaje, url, repo, rama, estado}',
+            'GET ?r=items[&equipo=…][&release=…]', 'POST ?r=estado {id, estado}', 'POST ?r=commit {id, sha, mensaje, url, repo, rama, fecha, estado}',
+            'POST ?r=commits {commits:[{id, sha, mensaje, url, repo, fecha}, …]} (sin mover las tareas)', 'GET ?r=tareas&terminadas=1&desde=AAAA-MM-DD',
             'POST ?r=tareas {tareas:[…], validar}',
             'GET ?r=requerimientos[&estado=abiertos|cerrados|todos][&q=…][&todos=1]', 'GET ?r=requerimiento&id=N', 'POST ?r=req_terminar {id, nota}',
         ]], 404);

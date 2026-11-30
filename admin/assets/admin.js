@@ -2927,7 +2927,7 @@ document.querySelectorAll('[data-aportes]').forEach((caja) => {
   if (!dataEl) return;
   let data;
   try { data = JSON.parse(dataEl.textContent); } catch { return; }
-  let commits = data.commits || [];
+  let commits = (data.commits || []).filter((c) => !c.merge);   // los merges no son trabajo propio de quien los hace
   const miembros = data.miembros || [];
   const tareas = data.tareas || {};
   const repos = data.repos || [];
@@ -3213,7 +3213,7 @@ document.querySelectorAll('[data-aportes]').forEach((caja) => {
       .then((r) => r.json())
       .then((j) => {
         if (j) {
-          commits = j.commits || [];
+          commits = (j.commits || []).filter((c) => !c.merge);   // sin merges
           mapear(commits);
           diasCargados = pedidos;
           ramaDefecto = j.rama_defecto || '';

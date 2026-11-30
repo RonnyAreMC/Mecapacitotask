@@ -18,7 +18,7 @@ class GitLab
     public const MAX_COMMITS = 3000;
 
     /** Y tope de tiempo: antes de agotarlo se corta y se marca 'truncado'. */
-    public const MAX_SEGUNDOS = 12;
+    public const MAX_SEGUNDOS = 20;   // con 12 se cortaba según lo rápido que respondiera GitLab y el total cambiaba
 
     /** Entradas que se conservan en el archivo de cache. */
     private const MAX_CACHE = 8;
@@ -178,6 +178,8 @@ class GitLab
             'email'  => strtolower($correo),
             'fecha'  => substr((string)($c['created_at'] ?? ''), 0, 10),
             'url'    => (string)($c['web_url'] ?? ''),
+            // Un merge (dos padres) no es trabajo propio de quien lo hace: no se cuenta en los aportes
+            'merge'  => count((array)($c['parent_ids'] ?? [])) > 1,
         ];
     }
 
