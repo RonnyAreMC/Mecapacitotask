@@ -549,6 +549,13 @@ if (is_file(__DIR__ . '/../help/Tutoriales.php') && Auth::usuario() && !verComo(
   <div class="ds-enc__fila">
 
     <div class="ds-enc__tools">
+      <?php if ($correoOn): /* El correo, lo más usado: primero; en el celular con su nombre y a la izquierda */ ?>
+      <a class="ds-sq ds-sq--correo<?= $activo === 'correo' ? ' is-active' : '' ?>" href="notificaciones.php?tab=correo"
+         aria-label="Correo<?= $nCorreoSin ? ' (' . $nCorreoSin . ' sin leer)' : '' ?>" title="Correo InnoTech">
+        <?= self::iconoDS('correo', 20) ?><span class="ds-sq__txt">Correo</span>
+        <span class="mc-iconbtn__badge" data-correo-n-menu<?= $nCorreoSin ? '' : ' hidden' ?>><?= $nCorreoSin > 999 ? '999+' : $nCorreoSin ?></span>
+      </a>
+      <?php endif; ?>
       <?php if ($pedir): ?>
       <button type="button" class="ds-sq ds-sq--verde" data-pedido-nuevo title="Pedir algo a otro equipo">
         <?= self::iconoDS('usuarios', 20) ?>

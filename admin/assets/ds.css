@@ -7503,3 +7503,16 @@ html .api-manual { width: min(560px, calc(100vw - 32px)); }
 html .api-manual__val { width: 100%; font-family: ui-monospace, Consolas, monospace; }
 html .api-clave .input-meca { flex: 1; font-family: ui-monospace, Consolas, monospace; }
 @media (max-width: 560px) { html .api-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* El correo en la barra de arriba (lo que más se usa): azul y primero; en el celular con su
+   nombre, a la izquierda de la fila, para que se vea y se toque fácil */
+.ds-sq--correo { background: #2B76F7; color: #fff; text-decoration: none; }
+.ds-sq--correo:hover, .ds-sq--correo.is-active { background: #1F5FD6; color: #fff; }
+.ds-sq__txt { display: none; }
+@media (max-width: 900px) {
+  .ds-enc__tools { flex: 1; }
+  .ds-sq--correo { display: inline-flex; align-items: center; gap: 8px; width: auto; margin-right: auto; padding: 0 16px 0 13px; font: 700 .95rem/1 var(--font-sans); }
+  .ds-sq--correo .ds-sq__txt { display: inline; }
+}
+/* Un contador en cero no se ve (antes «Correo» mostraba un 0 rojo: el display del contador le ganaba a hidden) */
+.nav-badge[hidden], .ds-sq .mc-iconbtn__badge[hidden] { display: none !important; }
