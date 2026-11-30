@@ -467,6 +467,7 @@ function notificarDepsExternas(array $tareaMia, array $depsAntes, array $depsDes
         $ids = TareaRepo::asignadosDe($dep);
         $sm  = ProyectoRepo::scrumDe($pDep);
         if ($sm > 0) $ids[] = $sm;
+        if (($smR = ProyectoRepo::smRelevoDe($pDep)) > 0) $ids[] = $smR;
         avisoPanel($ids, 'dependencia', 'Otro equipo depende de tu tarea',
             '«' . ($tareaMia['titulo'] ?? '') . '» (' . ($pMio['nombre'] ?? '') . ') espera «' . ($dep['titulo'] ?? '') . '»',
             'proyecto.php?id=' . (int)$dep['proyecto_id'] . '#vista-kanban');
@@ -491,7 +492,7 @@ function participantesProyecto(int $pid, ProyectoRepo $proyectos, TareaRepo $tar
     }
     if ($p = $proyectos->buscar($pid)) {
         foreach (ProyectoRepo::miembrosDe($p) ?? [] as $mid) $ids[(int)$mid] = true;
-        foreach ([ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)] as $mid) if ($mid > 0) $ids[(int)$mid] = true;
+        foreach ([ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)] as $mid) if ($mid > 0) $ids[(int)$mid] = true;
     }
     return array_keys($ids);
 }
@@ -709,6 +710,13 @@ function scrumValido(int $id, MiembroRepo $miembros): int
     $m = $miembros->buscar($id);
     if (!$m) return 0;
     return (MiembroRepo::tieneAcceso($m, 'scrum') || MiembroRepo::tieneAcceso($m, 'admin')) ? $id : 0;
+}
+
+/** SM de relevo: con perfil de Scrum Master (o administrador) como el principal, y nunca la misma persona. */
+function smRelevoValido(int $id, int $principal, MiembroRepo $miembros): int
+{
+    $id = scrumValido($id, $miembros);
+    return $id === $principal ? 0 : $id;
 }
 
 /**
@@ -1414,8 +1422,9 @@ switch ($accion) {
         $_POST['po']    = poAnalistaValido((int)($_POST['po'] ?? 0), $miembros);
         $_POST['scrum'] = scrumValido((int)($_POST['scrum'] ?? 0), $miembros);
         $p = $proyectos->crear($_POST);
-        // Portada ilustrada ('' = automática según el nombre) y PO de relevo
-        $extraCrear = ['po_relevo' => poRelevoValido((int)($_POST['po_relevo'] ?? 0), (int)$_POST['po'], $miembros)];
+        // Portada ilustrada ('' = automática según el nombre) y los de relevo (PO y SM)
+        $extraCrear = ['po_relevo' => poRelevoValido((int)($_POST['po_relevo'] ?? 0), (int)$_POST['po'], $miembros),
+                       'sm_relevo' => smRelevoValido((int)($_POST['sm_relevo'] ?? 0), (int)$_POST['scrum'], $miembros)];
         if (isset($_POST['portada'])) $extraCrear['portada'] = UI::portadaEntrada($_POST['portada']);
         $proyectos->actualizar((int)$p['id'], $extraCrear);
         $avisoEquipo = avisarNuevosDelProyecto([], (array)($p['miembros'] ?? []), $p, $miembros);
@@ -1503,7 +1512,8 @@ switch ($accion) {
             'miembros'      => ProyectoRepo::miembrosEntrada($_POST['miembros'] ?? []),
             'po'            => ($poEd = poAnalistaValido((int)($_POST['po'] ?? 0), $miembros)),
             'po_relevo'     => poRelevoValido((int)($_POST['po_relevo'] ?? 0), $poEd, $miembros),
-            'scrum'         => scrumValido((int)($_POST['scrum'] ?? 0), $miembros),
+            'scrum'         => ($smEd = scrumValido((int)($_POST['scrum'] ?? 0), $miembros)),
+            'sm_relevo'     => smRelevoValido((int)($_POST['sm_relevo'] ?? 0), $smEd, $miembros),
             'plataforma'    => ProyectoRepo::plataformaEntrada($_POST['plataforma'] ?? ''),
         ]);
         $pAhora = $proyectos->buscar($id);
@@ -2011,6 +2021,7 @@ switch ($accion) {
         $idsDep = TareaRepo::asignadosDe($depTarea);
         $smDep  = $pDep ? ProyectoRepo::scrumDe($pDep) : 0;
         if ($smDep > 0) $idsDep[] = $smDep;
+        if ($pDep && ($smRDep = ProyectoRepo::smRelevoDe($pDep)) > 0) $idsDep[] = $smRDep;
         $idsDep = array_values(array_unique(array_filter($idsDep)));
         $quien  = Auth::usuario() ?? [];
         $notaDr = trim((string)($_POST['nota'] ?? ''));
@@ -2085,7 +2096,7 @@ switch ($accion) {
         ]);
         // En la campana: quien tiene la tarea y el Scrum Master del proyecto (a quien lo anotó, no)
         $pImp = $proyectos->buscar($pidImp) ?? [];
-        avisoPanel(array_values(array_unique(array_filter([...TareaRepo::asignadosDe($tImp), ProyectoRepo::scrumDe($pImp)]))), 'observacion',
+        avisoPanel(array_values(array_unique(array_filter([...TareaRepo::asignadosDe($tImp), ProyectoRepo::scrumDe($pImp), ProyectoRepo::smRelevoDe($pImp)]))), 'observacion',
             'Nuevo impedimento', '#' . (int)$tImp['id'] . ' «' . mb_substr((string)$tImp['titulo'], 0, 80) . '»' . ($depImp !== '' ? ' · depende de ' . $depImp : '')
             . ': ' . mb_substr($txtImp, 0, 140), 'proyecto.php?id=' . $pidImp . '&tarea=' . (int)$tImp['id']);
         $finImp(true, 'Impedimento anotado' . ($depImp !== '' ? ': depende de ' . $depImp : '') . '.');
@@ -2949,7 +2960,7 @@ switch ($accion) {
         $pTc = $proyectos->buscar((int)$tCol['proyecto_id']) ?? [];
         // Solo gente del proyecto (si el proyecto no tiene lista, cualquiera del equipo)
         $genteTc = ProyectoRepo::miembrosDe($pTc);
-        if ($genteTc !== null && !in_array((int)$colTc['id'], array_merge($genteTc, [(int)($pTc['scrum'] ?? 0)]), true)) {
+        if ($genteTc !== null && !in_array((int)$colTc['id'], array_merge($genteTc, [(int)($pTc['scrum'] ?? 0), ProyectoRepo::smRelevoDe($pTc)]), true)) {
             $finTc(false, $colTc['nombre'] . ' no está en este proyecto.');
         }
         if (TareaRepo::tieneAsignado($tCol, (int)$colTc['id'])) $finTc(false, $colTc['nombre'] . ' ya está en esta tarea.');
@@ -4916,7 +4927,7 @@ switch ($accion) {
                     $_POST['volver'] = 'historia.php?p=' . $pidRep . '&id=' . (int)$hRep['id'];
                     $pRep = $proyectos->buscar($pidRep);
                     $genteRep = ProyectoRepo::miembrosDe($pRep);
-                    $genteRep = array_flip(array_map('intval', $genteRep === null ? array_keys($miembros->mapa()) : array_merge($genteRep, [ProyectoRepo::poDe($pRep), ProyectoRepo::scrumDe($pRep)])));
+                    $genteRep = array_flip(array_map('intval', $genteRep === null ? array_keys($miembros->mapa()) : array_merge($genteRep, [ProyectoRepo::poDe($pRep), ProyectoRepo::scrumDe($pRep), ProyectoRepo::smRelevoDe($pRep)])));
                     $nRep = 0;
                     foreach ((array)($_POST['rep'] ?? []) as $tidRep => $midRep) {
                         $tidRep = (int)$tidRep; $midRep = (int)$midRep;

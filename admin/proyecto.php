@@ -110,7 +110,7 @@ foreach ($tareas as $t) {
 // Y solo ellos: los demas tienen que participar aqui. Ofrecer a TODOS los
 // analistas en TODOS los proyectos llenaba el selector de gente que no pinta
 // nada en este tablero.
-foreach ([ProyectoRepo::poDe($proyecto), (int)($proyecto['po_relevo'] ?? 0), ProyectoRepo::scrumDe($proyecto)] as $mid) {
+foreach ([ProyectoRepo::poDe($proyecto), (int)($proyecto['po_relevo'] ?? 0), ProyectoRepo::scrumDe($proyecto), ProyectoRepo::smRelevoDe($proyecto)] as $mid) {
     if ($mid > 0 && isset($miembros[$mid]) && !isset($delProyecto[$mid])) {
         $delProyecto[$mid] = $miembros[$mid];
     }
@@ -248,6 +248,7 @@ $infoDep = function (int $depId) use ($id, $tareaGlobal, $proyGlobal, $finales, 
         $ids = TareaRepo::asignadosDe($d);
         $sm  = ProyectoRepo::scrumDe($p);
         if ($sm > 0) $ids[] = $sm;
+        if (($smR = ProyectoRepo::smRelevoDe($p)) > 0) $ids[] = $smR;
         foreach (array_values(array_unique($ids)) as $mid) {
             if (isset($miembros[$mid])) $avisar[] = $miembros[$mid]['nombre'];
         }
@@ -2736,7 +2737,7 @@ function depPicker(): void { ?>
 <?php
 // Para «Pedir ayuda»: la gente del proyecto (si no tiene lista, todo el equipo)
 $genteFicha = [];
-foreach (array_unique(array_merge(ProyectoRepo::miembrosDe($proyecto) ?? array_keys($miembros), [(int)($proyecto['scrum'] ?? 0)])) as $midF) {
+foreach (array_unique(array_merge(ProyectoRepo::miembrosDe($proyecto) ?? array_keys($miembros), [(int)($proyecto['scrum'] ?? 0), ProyectoRepo::smRelevoDe($proyecto)])) as $midF) {
     // Con su foto (o iniciales y color) y si es desarrollador: «¿A quién?» ofrece solo a los devs
     if (isset($miembros[$midF])) $genteFicha[] = ['id' => (int)$midF, 'nombre' => (string)$miembros[$midF]['nombre'],
         'foto' => (string)($miembros[$midF]['foto'] ?? ''), 'ini' => MiembroRepo::iniciales($miembros[$midF]),
@@ -2829,6 +2830,11 @@ $tAbrir = (int)($_GET['tarea'] ?? 0) > 0 ? (new TareaRepo())->buscar((int)$_GET[
           <span><i class="fa-solid fa-user-gear"></i> Scrum Master</span>
           <?= UI::select('scrum', $opcionesScrum, $scrumProyecto) ?>
           <small class="campo-ayuda">Quién lleva ESTE proyecto. Junto con el Product Owner, es quien pone su horario de reuniones diarias.</small>
+        </label>
+        <label class="campo">
+          <span><i class="fa-solid fa-users-gear"></i> Scrum Master de relevo</span>
+          <?= UI::select('sm_relevo', [0 => '— Sin SM de relevo —'] + array_diff_key($opcionesScrum, [0 => true]), ProyectoRepo::smRelevoDe($proyecto)) ?>
+          <small class="campo-ayuda">Cubre al Scrum Master principal cuando no está (vacaciones, permisos): tiene sus mismos permisos en el proyecto.</small>
         </label>
       </section>
 

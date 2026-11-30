@@ -522,6 +522,12 @@ class ProyectoRepo
         return max(0, (int)($p['scrum'] ?? 0));
     }
 
+    /** Scrum Master de relevo: cubre al principal cuando no está y tiene sus mismos permisos (0 si no hay). */
+    public static function smRelevoDe(array $p): int
+    {
+        return max(0, (int)($p['sm_relevo'] ?? 0));
+    }
+
     /** Hora 'HH:MM' valida; '' si no lo es. La usa el horario de reuniones. */
     public static function hora(?string $v): string
     {
@@ -757,7 +763,7 @@ class MiembroRepo
                 if ($quedan) { $proyectos->update((int)$p['id'], ['miembros' => $quedan]); $salioDe[] = (int)$p['id']; }
                 else $seQueda[] = (string)$p['nombre'];
             }
-            if (ProyectoRepo::poDe($p) === $id || (int)($p['po_relevo'] ?? 0) === $id || ProyectoRepo::scrumDe($p) === $id) $esPoSm[] = (string)$p['nombre'];
+            if (ProyectoRepo::poDe($p) === $id || (int)($p['po_relevo'] ?? 0) === $id || esSMde($p, $id)) $esPoSm[] = (string)$p['nombre'];
         }
         $soltadas = $compartidas = [];
         if ($soltarTareas) {
@@ -2691,7 +2697,7 @@ class VideoExternoRepo
             $alguno = true;
             $eq = ProyectoRepo::miembrosDe($p);
             if ($eq === null) return array_keys($gente);   // proyecto abierto a todo el equipo
-            foreach (array_merge($eq, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)]) as $mid) {
+            foreach (array_merge($eq, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]) as $mid) {
                 if (isset($gente[(int)$mid])) $out[(int)$mid] = true;
             }
         }

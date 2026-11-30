@@ -261,7 +261,7 @@ $rellenos['todos'] = ['Todo el equipo', $correosDe($mapa)];
 $proyRelleno = [];
 foreach ((new ProyectoRepo())->todos() as $p) {
     $idsP = ProyectoRepo::miembrosDe($p) ?? array_keys($mapa);
-    $idsP = array_merge($idsP, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)]);
+    $idsP = array_merge($idsP, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
     $rellenos['p:' . (int)$p['id']] = [(string)$p['nombre'], $correosDe(array_map(fn($id) => $mapa[(int)$id] ?? null, $idsP))];
     $proyRelleno['p:' . (int)$p['id']] = (string)$p['nombre'];
 }

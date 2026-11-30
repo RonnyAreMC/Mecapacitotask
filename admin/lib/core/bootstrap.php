@@ -468,6 +468,15 @@ function esPOde(array $p, int $id): bool
     return $id > 0 && (ProyectoRepo::poDe($p) === $id || (int)($p['po_relevo'] ?? 0) === $id);
 }
 
+/**
+ * ¿Es Scrum Master de ese proyecto? Cuenta el principal y el de relevo:
+ * el de relevo cubre al principal, así que tiene los mismos permisos.
+ */
+function esSMde(array $p, int $id): bool
+{
+    return $id > 0 && (ProyectoRepo::scrumDe($p) === $id || ProyectoRepo::smRelevoDe($p) === $id);
+}
+
 function esPODelProyecto(int $proyectoId): bool
 {
     $yo = verComo() ?: Auth::usuario();
@@ -548,7 +557,7 @@ function puedeHorarioDelProyecto(int $proyectoId): bool
     // los dos que convocan al equipo, así que los dos ponen el horario. Basta
     // con estar puesto como tal: el rol ya se valida al guardar el proyecto.
     $id = (int)$yo['id'];
-    return ProyectoRepo::scrumDe($p) === $id || esPOde($p, $id);
+    return esSMde($p, $id) || esPOde($p, $id);
 }
 
 
@@ -630,6 +639,7 @@ function avisarTareaTerminada(array $tarea, string $antes, string $ahora, int $q
     // tarea terminada (decisión del equipo).
     $roles = [];
     if (($sm = ProyectoRepo::scrumDe($proyecto)) > 0) $roles[$sm][] = 'Scrum Master';
+    if (($smR = ProyectoRepo::smRelevoDe($proyecto)) > 0 && $smR !== $sm) $roles[$smR][] = 'Scrum Master de relevo';
     unset($roles[$quienId]);
     if (!$roles) {
         return '';
@@ -795,7 +805,7 @@ function misProyectosIds(): array
         $suEquipo = ProyectoRepo::miembrosDe($p);
         if ($suEquipo !== null && in_array($yo, $suEquipo, true)) $ids[$pid] = true;
         if (esPOde($p, $yo))                   $ids[$pid] = true;
-        if (ProyectoRepo::scrumDe($p) === $yo) $ids[$pid] = true;
+        if (esSMde($p, $yo))                   $ids[$pid] = true;
     }
     foreach ((new TareaRepo())->todas() as $t) {
         if (TareaRepo::tieneAsignado($t, $yo)) $ids[(int)$t['proyecto_id']] = true;
@@ -885,7 +895,7 @@ function puedeVerDeploys(): bool
 
     if (Auth::esScrum()) return true;
     foreach ((new ProyectoRepo())->todos() as $p) {
-        if (esPOde($p, $yo) || ProyectoRepo::scrumDe($p) === $yo) return true;
+        if (esPOde($p, $yo) || esSMde($p, $yo)) return true;
     }
     return false;
 }
@@ -974,7 +984,7 @@ function alcanceProyectos(): ?array
             if (esPOde($p, $yo)) {   // el Product Owner (o el de relevo) también ve su proyecto
                 $ids[(int)$p['id']] = true;
             }
-            if (ProyectoRepo::scrumDe($p) === $yo) {   // y el Scrum Master que lo lleva
+            if (esSMde($p, $yo)) {   // y el Scrum Master que lo lleva (o el de relevo)
                 $ids[(int)$p['id']] = true;
             }
         }

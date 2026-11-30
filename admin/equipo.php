@@ -54,7 +54,7 @@ foreach (soloProyectosVisibles((new ProyectoRepo())->todos()) as $p) {
     if (($p['estado'] ?? 'activo') === 'completado') continue;
     $proyVisibles[(int)$p['id']] = $p;
     // Un proyecto sin equipo definido es de todos: no se le pone a nadie por eso
-    $deEse = array_merge((array)(ProyectoRepo::miembrosDe($p) ?? []), [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)]);
+    $deEse = array_merge((array)(ProyectoRepo::miembrosDe($p) ?? []), [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
     foreach ($deEse as $midP) if ((int)$midP > 0) $proyectosDe[(int)$midP][(int)$p['id']] = $p;
 }
 foreach ($tareasRepo->todas() as $t) {

@@ -311,6 +311,11 @@ foreach (Colorimetria::proyectos() as $fCol) $colorimetria[(int)$fCol['ref']] = 
           <?= UI::select('scrum', $opcionesScrum, 0) ?>
           <small class="campo-ayuda">Quién lleva este proyecto. Junto con el Product Owner, es quien pone su horario de reuniones diarias.</small>
         </label>
+        <label class="campo">
+          <span><i class="fa-solid fa-users-gear"></i> Scrum Master de relevo</span>
+          <?= UI::select('sm_relevo', [0 => '— Sin SM de relevo —'] + array_diff_key($opcionesScrum, [0 => true]), 0) ?>
+          <small class="campo-ayuda">Cubre al Scrum Master principal cuando no está (vacaciones, permisos): tiene sus mismos permisos en el proyecto.</small>
+        </label>
       </section>
 
       <section class="wz-panel">

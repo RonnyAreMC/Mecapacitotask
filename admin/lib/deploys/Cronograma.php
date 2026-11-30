@@ -504,7 +504,7 @@ final class Cronograma
         foreach ($pids as $pid) {
             $p = $repo->buscar((int)$pid);
             if (!$p) continue;
-            $ids = array_merge($ids, (array)(ProyectoRepo::miembrosDe($p) ?? []), [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)]);
+            $ids = array_merge($ids, (array)(ProyectoRepo::miembrosDe($p) ?? []), [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
         }
         foreach ((new MiembroRepo())->todos() as $m) {
             $acc = MiembroRepo::accesosDe($m);
@@ -541,7 +541,7 @@ final class Cronograma
         if (!$cfg['ver_po']) return false;
         if (in_array('scrum', $acc, true)) return true;
         foreach ((new ProyectoRepo())->todos() as $p) {
-            if (esPOde($p, $id) || ProyectoRepo::scrumDe($p) === $id) return true;
+            if (esPOde($p, $id) || esSMde($p, $id)) return true;
         }
         return false;
     }

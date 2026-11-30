@@ -43,7 +43,7 @@ $abiertas = count(array_filter($susTareas, fn($t) => !in_array($t['estado'] ?? '
 $deBaja = MiembroRepo::deBaja($m);
 $poSmDe = [];
 foreach ((new ProyectoRepo())->todos() as $pB) {
-    if (ProyectoRepo::poDe($pB) === $id || (int)($pB['po_relevo'] ?? 0) === $id || ProyectoRepo::scrumDe($pB) === $id) $poSmDe[] = (string)$pB['nombre'];
+    if (ProyectoRepo::poDe($pB) === $id || (int)($pB['po_relevo'] ?? 0) === $id || esSMde($pB, $id)) $poSmDe[] = (string)$pB['nombre'];
 }
 $totales  = count($susTareas);
 $hechas   = $totales - $abiertas;

@@ -199,7 +199,7 @@ final class IAFunciones
         // El equipo del proyecto con su carga: tareas abiertas y hasta cuándo está ocupado
         $ids = ProyectoRepo::miembrosDe($proyecto);
         if ($ids !== null) {
-            foreach ([ProyectoRepo::poDe($proyecto), (int)($proyecto['po_relevo'] ?? 0), ProyectoRepo::scrumDe($proyecto)] as $extra) {
+            foreach ([ProyectoRepo::poDe($proyecto), (int)($proyecto['po_relevo'] ?? 0), ProyectoRepo::scrumDe($proyecto), ProyectoRepo::smRelevoDe($proyecto)] as $extra) {
                 if ($extra > 0 && !in_array($extra, $ids, true)) $ids[] = $extra;
             }
         }

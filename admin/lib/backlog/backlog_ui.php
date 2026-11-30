@@ -365,7 +365,7 @@ function blFormHistoria(array $x): string
     $notas = str_contains((string)$h['notas'], '<') ? (string)$h['notas'] : (trim((string)$h['notas']) !== '' ? '<p>' . nl2br(e((string)$h['notas'])) . '</p>' : '');
     // La gente del proyecto (con su PO y su SM)
     $ids = ProyectoRepo::miembrosDe($p);
-    $ids = $ids === null ? array_keys($miembros) : array_merge($ids, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)]);
+    $ids = $ids === null ? array_keys($miembros) : array_merge($ids, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
     $gente = [];
     foreach (array_unique(array_map('intval', $ids)) as $mid) if (isset($miembros[$mid])) $gente[(string)$mid] = [(string)$miembros[$mid]['nombre'], (string)($miembros[$mid]['rol'] ?? '')];
     uasort($gente, fn($a, $b) => strnatcasecmp($a[0], $b[0]));

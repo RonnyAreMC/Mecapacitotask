@@ -790,7 +790,7 @@ final class ReunionesUI
     {
         $ids = ProyectoRepo::miembrosDe($p);
         $ids = $ids !== null ? array_fill_keys($ids, true) : ($participan[(int)$p['id']] ?? []);
-        foreach ([ProyectoRepo::scrumDe($p), ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0)] as $mid) {
+        foreach ([ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p), ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0)] as $mid) {
             if ($mid > 0) $ids[$mid] = true;
         }
         $out = [];

@@ -296,7 +296,7 @@ UI::cabecera(
     $datosIA = [];
     foreach ($proyIA as $p) {
         $idsP = ProyectoRepo::miembrosDe($p);
-        $idsP = $idsP === null ? array_keys($mapaM) : array_merge($idsP, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p)]);
+        $idsP = $idsP === null ? array_keys($mapaM) : array_merge($idsP, [ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
         $genteP = [];
         foreach (array_unique(array_map('intval', $idsP)) as $mid) {
             if (isset($mapaM[$mid])) $genteP[] = ['id' => $mid, 'n' => (string)$mapaM[$mid]['nombre'], 'r' => (string)($mapaM[$mid]['rol'] ?? '')];

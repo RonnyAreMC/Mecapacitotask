@@ -1150,7 +1150,7 @@ final class Releases
         foreach (self::proyectosEquipo($equipo) as $pid) {
             $p = (new ProyectoRepo())->buscar($pid);
             if (!$p) continue;
-            $ids = array_merge($ids, ProyectoRepo::miembrosDe($p) ?? [], array_filter([(int)($p['scrum'] ?? 0), ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0)]));
+            $ids = array_merge($ids, ProyectoRepo::miembrosDe($p) ?? [], array_filter([(int)($p['scrum'] ?? 0), ProyectoRepo::smRelevoDe($p), ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0)]));
         }
         return array_values(array_unique(array_filter(array_map('intval', $ids))));
     }
@@ -1432,7 +1432,7 @@ final class Releases
         $ids = (array)($e['miembros'] ?? []);
         if (!$ids) foreach (self::proyectosEquipo($equipo) as $pid) {
             $p = (new ProyectoRepo())->buscar($pid);
-            if ($p) $ids = array_merge($ids, ProyectoRepo::miembrosDe($p) ?? [], [(int)($p['scrum'] ?? 0)]);
+            if ($p) $ids = array_merge($ids, ProyectoRepo::miembrosDe($p) ?? [], [(int)($p['scrum'] ?? 0), ProyectoRepo::smRelevoDe($p)]);
         }
         $ids[] = (int)($e['sm_id'] ?? 0);
         $mapa = (new MiembroRepo())->mapa();

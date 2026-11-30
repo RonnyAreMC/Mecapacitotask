@@ -87,7 +87,7 @@ final class ResumenPersona
         $participo = [];
         foreach ($proyectos as $pid => $p) {
             $equipo = ProyectoRepo::miembrosDe($p);
-            if (($equipo !== null && in_array($mid, $equipo, true)) || esPOde($p, $mid) || ProyectoRepo::scrumDe($p) === $mid) {
+            if (($equipo !== null && in_array($mid, $equipo, true)) || esPOde($p, $mid) || esSMde($p, $mid)) {
                 $participo[$pid] = true;
             }
         }
