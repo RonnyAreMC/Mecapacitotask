@@ -315,12 +315,68 @@ final class FirmasUI
         return (string)ob_get_clean();
     }
 
-    /** Corregir el informe semanal: resumen, otras actividades, pendientes y observaciones. */
+    /** El catálogo de justificaciones y observaciones del informe semanal: un motivo por línea en cada grupo. */
+    public static function modalCatalogo(): string
+    {
+        require_once __DIR__ . '/InformeSemanal.php';
+        $cat = InformeSemanal::catalogo();
+        ob_start();
+        ?>
+<dialog class="ds-modal fd-dlg fd-dlg--lg" id="dlg-catalogo" aria-labelledby="dlg-catalogo-t">
+  <form method="post" action="actions.php" class="ds">
+    <input type="hidden" name="accion" value="informes_catalogo">
+    <header class="ds-modal__head">
+      <span class="mc-tile mc-tile--sm mc-tile--azul"><?= UI::iconoDS('categoria', 18) ?></span>
+      <div><h2 class="ds-modal__title" id="dlg-catalogo-t">Catálogo de justificaciones</h2>
+        <p class="ds-modal__sub">Lo que cada persona elige al corregir su informe semanal. Un motivo por línea; los informes que ya lo usan lo conservan aunque lo quites.</p></div>
+      <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
+    </header>
+    <div class="ds-modal__body fi-cuerpo">
+      <?php foreach (InformeSemanal::GRUPOS as $g => $nom): ?>
+      <div class="mc-field"><label class="mc-field__label" for="fc-cat-<?= e($g) ?>"><?= e($nom) ?></label>
+        <div class="mc-input mc-input--multiline"><textarea class="mc-input__control" id="fc-cat-<?= e($g) ?>" name="<?= e($g) ?>" rows="<?= max(2, min(7, count($cat[$g]) + 1)) ?>" placeholder="Uno por línea"><?= e(implode("\n", $cat[$g])) ?></textarea></div></div>
+      <?php endforeach; ?>
+    </div>
+    <footer class="ds-modal__foot">
+      <button type="button" class="mc-btn mc-btn--secondary mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
+      <button class="mc-btn mc-btn--primary mc-btn--md"><?= UI::iconoDS('check', 18) ?><span class="mc-btn__label">Guardar catálogo</span></button>
+    </footer>
+  </form>
+</dialog>
+        <?php
+        return (string)ob_get_clean();
+    }
+
+    /** Corregir el informe semanal: resumen, otras actividades, pendientes, justificaciones (del catálogo) y observaciones. */
     public static function modalInforme(array $doc): string
     {
         $c = (array)($doc['contenido'] ?? []);
         $acts = (array)($c['actividades'] ?? []);
         $conFirmas = ($doc['estado'] ?? '') === 'en_firma' && Firmas::firmados($doc) > 0;
+        // Justificaciones del catálogo: una fila por motivo, con su detalle
+        require_once __DIR__ . '/InformeSemanal.php';
+        $cat = InformeSemanal::catalogo();
+        $opcJust = function (string $sel = '', string $selG = '') use ($cat): array {
+            $o = [];
+            foreach (InformeSemanal::GRUPOS as $g => $nom) {
+                $items = $cat[$g] ?? [];
+                if ($sel !== '' && $g === $selG && !in_array($sel, $items, true)) $items[] = $sel;   // ya no está en el catálogo
+                if ($items) $o[$nom] = array_combine($items, $items);
+            }
+            return $o;
+        };
+        $filaJust = fn(string $mot = '', string $g = '', string $det = ''): string => '<div class="fi-just" data-fi-just>'
+            . UI::selectDS('just_motivo[]', $opcJust($mot, $g), $mot, ['tam' => 'md', 'grupos' => true, 'buscar' => true, 'vacio' => 'Elegir del catálogo…', 'aria' => 'Motivo'])
+            . '<div class="mc-input"><input class="mc-input__control" name="just_detalle[]" value="' . e($det) . '" maxlength="200" placeholder="Detalle: fecha, reunión o tarea (opcional)" aria-label="Detalle"></div>'
+            . '<button type="button" class="mc-iconbtn mc-iconbtn--sm" data-fi-just-quitar aria-label="Quitar esta justificación" data-ds-tip="Quitar">' . UI::iconoDS('eliminar-bote', 18) . '</button></div>';
+        // Lo que conviene justificar según los datos de la semana
+        $k = (array)($c['kpi'] ?? []);
+        $sinReg = count(array_filter((array)($c['reuniones'] ?? []), fn($r) => empty($r['asistio'])));
+        $avisos = [];
+        if ($sinReg) $avisos[] = $sinReg . ($sinReg === 1 ? ' reunión sale «Sin registro»' : ' reuniones salen «Sin registro»');
+        if (empty($c['sin_commits']) && (int)($k['commits'] ?? 0) === 0) $avisos[] = 'no hay commits en la semana';
+        if ((int)($k['tareas'] ?? 0) === 0 && !array_filter((array)($c['extra'] ?? []))) $avisos[] = 'no hay tareas cerradas';
+        $hayCat = (bool)array_filter($cat);
         ob_start();
         ?>
 <dialog class="ds-modal fd-dlg fd-dlg--lg" id="dlg-informe" aria-labelledby="dlg-informe-t">
@@ -352,7 +408,15 @@ final class FirmasUI
         <span class="mc-field__hint">Lo que hiciste y no está en el Hub. Van en la misma tabla.</span></div>
       <div class="mc-field"><label class="mc-field__label" for="fi-pend">En curso y próximos pasos</label>
         <div class="mc-input mc-input--multiline"><textarea class="mc-input__control" id="fi-pend" name="pendientes" rows="4" placeholder="Uno por línea"><?= e(implode("\n", (array)($c['pendientes'] ?? []))) ?></textarea></div></div>
-      <div class="mc-field"><label class="mc-field__label" for="fi-obs">Observaciones</label>
+      <?php if ($hayCat || !empty($c['justificaciones'])): ?>
+      <div class="mc-field fi-justs-campo"><span class="mc-field__label">Justificaciones</span>
+        <span class="mc-field__hint"><?= $avisos ? 'En tu informe ' . e(implode(', ', array_slice($avisos, 0, -1)) . (count($avisos) > 1 ? ' y ' : '') . end($avisos)) . '. Si tiene un motivo, elígelo del catálogo.' : 'Si algo de la semana necesita explicación, elige el motivo del catálogo y agrega el detalle.' ?> Sale en una tabla del informe.</span>
+        <div class="fi-justs" data-fi-justs><?php foreach ((array)($c['justificaciones'] ?? []) as $j) echo $filaJust((string)($j['motivo'] ?? ''), (string)($j['grupo'] ?? ''), (string)($j['detalle'] ?? '')); ?></div>
+        <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm fd-agregar" data-fi-just-agregar<?= count((array)($c['justificaciones'] ?? [])) >= InformeSemanal::MAX_JUST ? ' hidden' : '' ?>><?= UI::iconoDS('mas', 16) ?><span class="mc-btn__label">Agregar justificación</span></button>
+        <template data-fi-just-tpl><?= $filaJust() ?></template>
+      </div>
+      <?php endif; ?>
+      <div class="mc-field"><label class="mc-field__label" for="fi-obs"><?= $hayCat ? 'Otras observaciones' : 'Observaciones' ?></label>
         <div class="mc-input mc-input--multiline"><textarea class="mc-input__control" id="fi-obs" name="observaciones" rows="3" placeholder="Bloqueos, riesgos o lo que haga falta saber (opcional)"><?= e((string)($c['observaciones'] ?? '')) ?></textarea></div></div>
     </div>
     <footer class="ds-modal__foot">

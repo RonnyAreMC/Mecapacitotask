@@ -13,7 +13,8 @@
  *
  * Configuración (Config 'informes'): activo, personas [uid], revisores
  * [[uid, rol, cargo], …] (hasta 2), avisar [uid], dia (1 = lunes … 5 =
- * viernes), hora ('16:00'), ia (bool).
+ * viernes), hora ('16:00'), ia (bool), catalogo (justificaciones y
+ * observaciones que la persona elige: [grupo => [motivo, …]]).
  *
  * Cada informe es un documento de Firmas con tipo 'informe', semana
  * ('2026-W48'), persona, contenido (lo que se puede corregir) y observadores
@@ -25,6 +26,62 @@ require_once __DIR__ . '/InformePdf.php';
 final class InformeSemanal
 {
     public const DIAS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes'];
+
+    /**
+     * Catálogo de justificaciones y observaciones que la persona elige al
+     * corregir su informe (con un detalle opcional). El administrador lo
+     * cambia en Parámetros de firmas → Informes semanales (Config 'informes'
+     * → catalogo: [grupo => [motivo, …]]). Los grupos son fijos.
+     */
+    public const GRUPOS = [
+        'ausencias' => 'Ausencias y permisos',
+        'reuniones' => 'Reuniones',
+        'trabajo'   => 'Commits y tareas',
+        'bloqueos'  => 'Bloqueos y riesgos',
+        'otras'     => 'Otras',
+    ];
+    public const CATALOGO_DEF = [
+        'ausencias' => ['Permiso médico', 'Vacaciones', 'Calamidad doméstica', 'Permiso personal autorizado', 'Feriado o día no laborable', 'Capacitación o curso'],
+        'reuniones' => ['Entré directo al enlace de Zoom o Meet', 'La reunión se canceló o se movió',
+                        'Cruce con otra reunión o actividad asignada', 'Me excusé con anticipación'],
+        'trabajo'   => ['Análisis, diseño o documentación (sin commits)', 'Cambios en una rama que todavía no se sube', 'Trabajo en un repositorio que no está en el Hub',
+                        'Soporte o incidencias en producción', 'La tarea fue más grande de lo estimado', 'Cambio de prioridad pedido por la coordinación'],
+        'bloqueos'  => ['Esperando respuesta o insumos del cliente', 'Dependencia de otro equipo o persona', 'Falla del servidor, la VPN o los accesos',
+                        'Requerimiento sin definir o con cambios de alcance', 'Problemas con el equipo de cómputo o el internet'],
+        'otras'     => [],
+    ];
+    public const MAX_JUST = 15;
+
+    /** El catálogo vigente: [grupo => [motivo, …]] con los grupos en orden. */
+    public static function catalogo(): array
+    {
+        $c = ((array)(Config::get('informes') ?? []))['catalogo'] ?? null;
+        $out = [];
+        foreach (self::GRUPOS as $g => $_) {
+            $lista = is_array($c) ? (array)($c[$g] ?? []) : self::CATALOGO_DEF[$g];
+            $out[$g] = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string)$x), 0, 120), $lista), fn($x) => $x !== '')));
+        }
+        return $out;
+    }
+
+    /** Guarda el catálogo que llega del formulario (un motivo por línea en cada grupo). */
+    public static function guardarCatalogo(array $post): int
+    {
+        $cat = [];
+        foreach (self::GRUPOS as $g => $_) {
+            $lineas = preg_split('/\R/u', (string)($post[$g] ?? '')) ?: [];
+            $cat[$g] = array_slice(array_values(array_unique(array_filter(array_map(fn($l) => mb_substr(trim(ltrim($l, "-•* \t")), 0, 120), $lineas), fn($l) => $l !== ''))), 0, 30);
+        }
+        self::guardarConf(['catalogo' => $cat]);
+        return array_sum(array_map('count', $cat));
+    }
+
+    /** El grupo de ese motivo en el catálogo vigente (o '' si ya no está). */
+    public static function grupoDe(string $motivo, ?array $cat = null): string
+    {
+        foreach ($cat ?? self::catalogo() as $g => $lista) if (in_array($motivo, $lista, true)) return $g;
+        return '';
+    }
     private const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
     public static function conf(): array
@@ -394,7 +451,7 @@ final class InformeSemanal
 
     /**
      * Guarda lo que la persona corrigió (resumen, otras actividades, pendientes,
-     * observaciones) y vuelve a armar el PDF. Si ya había firmas, el flujo empieza de nuevo.
+     * justificaciones del catálogo y observaciones) y vuelve a armar el PDF. Si ya había firmas, el flujo empieza de nuevo.
      */
     public static function editarContenido(array $doc, array $yo, array $post): true|string
     {
@@ -406,6 +463,23 @@ final class InformeSemanal
         $c['extra'] = array_slice($lineas((string)($post['extra'] ?? '')), 0, 30);
         $c['pendientes'] = array_slice($lineas((string)($post['pendientes'] ?? '')), 0, 20);
         $c['observaciones'] = mb_substr(trim((string)($post['observaciones'] ?? '')), 0, 3000);
+        // Justificaciones del catálogo (las que ya tenía se respetan aunque el catálogo haya cambiado)
+        $cat = self::catalogo();
+        $antes = [];
+        foreach ((array)($c['justificaciones'] ?? []) as $j) $antes[(string)($j['motivo'] ?? '')] = (string)($j['grupo'] ?? '');
+        $just = [];
+        $mot = (array)($post['just_motivo'] ?? []);
+        $det = (array)($post['just_detalle'] ?? []);
+        foreach ($mot as $i => $mo) {
+            $mo = trim((string)$mo);
+            if ($mo === '') continue;
+            $g = self::grupoDe($mo, $cat);
+            if ($g === '' && isset($antes[$mo])) $g = $antes[$mo];
+            if ($g === '' || !isset(self::GRUPOS[$g])) continue;
+            $just[] = ['grupo' => $g, 'motivo' => $mo, 'detalle' => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($det[$i] ?? ''))), 0, 200)];
+            if (count($just) >= self::MAX_JUST) break;
+        }
+        $c['justificaciones'] = $just;
         if ($c['resumen'] === '') return 'El resumen no puede quedar vacío.';
         try {
             $subida = self::pdf($c, (string)($doc['archivo'] ?? 'Informe semanal.pdf'));

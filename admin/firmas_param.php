@@ -147,6 +147,19 @@ UI::cabecera('Parámetros de <span class="text-secondary">firmas</span>',
         <dt>Redacción</dt><dd><?= $conf['ia'] ? 'Con IA (la consola de IA del Hub)' : 'Sin IA: con los datos de la semana' ?></dd>
       </dl>
     </article>
+    <?php $catI = InformeSemanal::catalogo(); $nCat = array_sum(array_map('count', $catI)); ?>
+    <article class="mc-card fp-coord fp-catalogo">
+      <header class="fp-banda">
+        <span class="fp-banda__img" aria-hidden="true"><?= UI::iconoDS('categoria', 26) ?></span>
+        <span class="fp-banda__tit"><b>Catálogo de justificaciones</b><small><?= $nCat ? $nCat . ($nCat === 1 ? ' motivo' : ' motivos') . ' para elegir' : 'Vacío' ?></small></span>
+        <span class="fp-banda__acc"><button type="button" class="mc-iconbtn fp-banda__btn" data-fd-abrir="dlg-catalogo" aria-label="Editar el catálogo" data-ds-tip="Editar"><?= UI::iconoDS('editar-cuadro', 22) ?></button></span>
+      </header>
+      <dl class="fp-datos fp-coord__cuerpo">
+        <?php foreach (InformeSemanal::GRUPOS as $gI => $nomI): ?>
+        <dt><?= e($nomI) ?></dt><dd><?= $catI[$gI] ? '<span class="fp-motivos">' . implode('', array_map(fn($x) => '<span class="fp-motivo">' . e($x) . '</span>', $catI[$gI])) . '</span>' : '<span class="fp-sin">Sin motivos</span>' ?></dd>
+        <?php endforeach; ?>
+      </dl>
+    </article>
   </section>
 </div>
 
@@ -154,5 +167,6 @@ UI::cabecera('Parámetros de <span class="text-secondary">firmas</span>',
 <?php foreach ($coords as $c) echo FirmasUI::modalCoordinacion($c); ?>
 <?= FirmasUI::modalCargo() ?>
 <?= FirmasUI::modalInformes() ?>
+<?= FirmasUI::modalCatalogo() ?>
 <script src="<?= asset('assets/firmas.js') ?>" defer></script>
 <?php UI::fin(); ?>

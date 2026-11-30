@@ -177,10 +177,20 @@ final class InformePdf
         foreach ($pend as $p) $this->vineta($p);
         $this->y -= 10;
 
-        // 7. Observaciones
-        if (trim((string)($c['observaciones'] ?? '')) !== '') {
-            $this->titulo('Observaciones');
-            $this->parrafo((string)$c['observaciones']);
+        // 7. Justificaciones (del catálogo) y observaciones
+        $just = array_values(array_filter((array)($c['justificaciones'] ?? []), fn($j) => trim((string)($j['motivo'] ?? '')) !== ''));
+        $obs = trim((string)($c['observaciones'] ?? ''));
+        if ($just || $obs !== '') {
+            $this->titulo($just ? 'Justificaciones y observaciones' : 'Observaciones');
+            if ($just) {
+                $grupos = class_exists('InformeSemanal') ? InformeSemanal::GRUPOS : [];
+                $this->tabla([['Tipo', 0.22], ['Motivo', 0.42], ['Detalle', 0.36]],
+                    array_map(fn($j) => [$grupos[$j['grupo'] ?? ''] ?? 'Otras', (string)$j['motivo'], (string)($j['detalle'] ?? '') !== '' ? (string)$j['detalle'] : '—'], $just));
+            }
+            if ($obs !== '') {
+                if ($just) { $this->y -= 6; $this->subtitulo('Otras observaciones'); }
+                $this->parrafo($obs);
+            }
         }
         $this->cerrar();
 

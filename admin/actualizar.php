@@ -246,16 +246,16 @@ function actualizarPanel(array $opc): void
         'firmas.php'                 => ['dlg-doc-nuevo', 'informe_generar_mio', 'firmas_param.php', 'filaInforme'],
         'firma.php'                  => ['dlg-historial', 'dlg-observar', 'data-fd-visor', 'Firmar y enviar', 'f-olvidar-cert'],
         'firma_archivo.php'          => ['registrarDescarga', 'rutaFirmaUsada'],
-        'firmas_param.php'           => ['modalCoordinacion', 'data-fc-editar', 'panel-informes', 'avatarStack', 'fp-banda'],
-        'assets/firmas.css'          => ['.fd-hist__linea', '.fd-vw__barra', '.fp-coords', '.fd-obs', '.fd-inf', '.fd-firmando'],
-        'assets/firmas.js'           => ['data-fd-visor', 'data-fd-firmar', 'data-fd-hist', 'data-fd-coord', 'data-mf-form', 'fd-firmando', 'data-fd-espera'],
+        'firmas_param.php'           => ['modalCoordinacion', 'data-fc-editar', 'panel-informes', 'avatarStack', 'fp-banda', 'dlg-catalogo'],
+        'assets/firmas.css'          => ['.fd-hist__linea', '.fd-vw__barra', '.fp-coords', '.fd-obs', '.fd-inf', '.fd-firmando', '.fi-just'],
+        'assets/firmas.js'           => ['data-fd-visor', 'data-fd-firmar', 'data-fd-hist', 'data-fd-coord', 'data-mf-form', 'fd-firmando', 'data-fd-espera', 'data-fi-just-agregar'],
         'lib/firmas/PdfFirmas.php'   => ['function firmarDigital', 'function reemplazarPaginas', 'function nuevo(', 'ANCHOS_B', 'apariencia', 'function anchoMono'],
         'lib/firmas/Qr.php'          => ['function matriz', 'function penalidad'],
         'lib/firmas/HojaFirmas.php'  => ['Firmado electrónicamente', '$this->rects', 'function sello', 'Fecha: '],
         'lib/firmas/Firmas.php'      => ['function firmarElectronica', 'function coordinaciones', 'function cargoDe', 'function recordarCert', 'observadores', 'function sesionCert', 'function textoQr', 'hoja_sha'],
-        'lib/firmas/firmas_ui.php'   => ['data-mf-tipo', 'function modalCoordinacion', 'function modalInformes', 'function modalInforme(', 'data-fd-coords'],
-        'lib/firmas/InformeSemanal.php' => ['function tick', 'function generar', 'coordinacionDe', 'function commits(', 'function reuniones('],
-        'lib/firmas/InformePdf.php'  => ['Informe semanal de actividades', 'function tabla', 'innotech-logo.png', 'Cumplimiento de reuniones', 'Reuniones con ingreso', 'BORDE'],
+        'lib/firmas/firmas_ui.php'   => ['data-mf-tipo', 'function modalCoordinacion', 'function modalInformes', 'function modalInforme(', 'data-fd-coords', 'function modalCatalogo'],
+        'lib/firmas/InformeSemanal.php' => ['function tick', 'function generar', 'coordinacionDe', 'function commits(', 'function reuniones(', 'function catalogo('],
+        'lib/firmas/InformePdf.php'  => ['Informe semanal de actividades', 'function tabla', 'innotech-logo.png', 'Cumplimiento de reuniones', 'Reuniones con ingreso', 'BORDE', 'Justificaciones y observaciones'],
     ];
     $viejos = [];
     foreach ($marcas as $f => $buscar) {

@@ -526,3 +526,16 @@ dialog.ds-modal.fd-obs-dlg { width: min(1000px, calc(100vw - 16px)); background:
 .fd-filtros { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .fd-filtros .mc-table__search { flex: 1 1 260px; }
 .fd-filtros .mc-select { flex: 0 1 280px; min-width: 200px; }
+
+/* Informe semanal: justificaciones del catálogo (motivo · detalle · quitar) */
+.fi-justs { display: grid; gap: var(--space-2); }
+.fi-justs:empty { display: none; }
+.fi-justs-campo > .fd-agregar { align-self: flex-start; }
+.fi-just { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+@media (max-width: 640px) {
+  .fi-just { grid-template-columns: minmax(0, 1fr) auto; }
+  .fi-just > .mc-select { grid-column: 1 / -1; }
+}
+.fp-motivos { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-motivo { display: inline-block; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: var(--surface-alt); color: var(--ink); font-size: var(--mc-fs-xs); line-height: 1.4; }
+.fp-catalogo { margin-top: var(--space-4); }

@@ -567,6 +567,34 @@
     if (inp instanceof HTMLInputElement && inp.closest('.fi-persona')) inp.closest('.fi-persona').classList.toggle('is-on', inp.checked);
   });
 
+  /* ---------- Informe semanal: justificaciones del catálogo (agregar y quitar filas) ---------- */
+  const MAX_JUST = 15;
+  const pintarJust = (campo) => {
+    const n = campo.querySelectorAll('[data-fi-justs] > [data-fi-just]').length;
+    const btn = campo.querySelector('[data-fi-just-agregar]');
+    if (btn) btn.hidden = n >= MAX_JUST;
+  };
+  document.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-fi-just-agregar]');
+    if (add) {
+      const campo = add.closest('.fi-justs-campo');
+      const tpl = campo && campo.querySelector('template[data-fi-just-tpl]');
+      if (!tpl) return;
+      const fila = tpl.content.firstElementChild.cloneNode(true);
+      campo.querySelector('[data-fi-justs]').appendChild(fila);
+      pintarJust(campo);
+      const btn = fila.querySelector('.mc-select__trigger');
+      if (btn) setTimeout(() => btn.click(), 30);      // abre la lista del catálogo
+      return;
+    }
+    const q = e.target.closest('[data-fi-just-quitar]');
+    if (q) {
+      const campo = q.closest('.fi-justs-campo');
+      q.closest('[data-fi-just]').remove();
+      if (campo) pintarJust(campo);
+    }
+  });
+
   /* ---------- Parámetros: el modal del cargo, con los datos de la fila ---------- */
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fc-editar]');

@@ -5815,6 +5815,11 @@ switch ($accion) {
             ? 'Listo. Cada ' . mb_strtolower(InformeSemanal::DIAS[$cI['dia']]) . ' a las ' . $cI['hora'] . ' se arman los informes de ' . count($cI['personas']) . ($cI['personas'] && count($cI['personas']) === 1 ? ' persona.' : ' personas.')
             : 'Guardado. Los informes semanales están apagados.');
 
+    case 'informes_catalogo':
+        // Solo el administrador: el catálogo de justificaciones y observaciones del informe semanal
+        $nCatI = InformeSemanal::guardarCatalogo($_POST);
+        redirigir('firmas_param.php?tab=informes', 'Catálogo guardado: ' . $nCatI . ($nCatI === 1 ? ' motivo.' : ' motivos.'));
+
     /* ---------- Parámetros de firmas: coordinaciones y cargos (solo el administrador) ---------- */
     case 'firma_coord_guardar':
         $nomC = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST['nombre'] ?? ''))), 0, 60);
