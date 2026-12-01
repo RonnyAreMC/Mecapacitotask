@@ -302,7 +302,11 @@ if ($verId) {
     $diaOc = $serie ? $vez['dia'] : '';
     $plat  = (string)($r['plataforma'] ?? 'zoom');
     $paso  = $vez['estado'] === 'paso';
-    $grab  = $paso && $plat === 'zoom' ? ReunionesUI::grabacion($r, $diaOc, $vez['fin'], $rastros) : ['estado' => 'sin', 'ver' => ''];
+    $grab  = $paso && $plat === 'zoom' ? ReunionesUI::grabacion($r, $diaOc, $vez['fin'], $rastros) : ['estado' => 'sin', 'ver' => '', 'partes' => []];
+    // Zoom cortó la reunión en varias instancias: se ve la elegida (?parte=N) o la más larga
+    $partes = (array)($grab['partes'] ?? []);
+    $parteSel = (int)($_GET['parte'] ?? 0);
+    if (count($partes) > 1 && isset($partes[$parteSel - 1])) $grab['ver'] = (string)$partes[$parteSel - 1]['ver'];
     $drive = $grab['estado'] === 'lista' ? ReunionesUI::driveId($grab['ver']) : '';
     $trans = $paso && $plat === 'zoom' ? ReunionesUI::transcripcion($r, $diaOc, $vez['fin'], $rastros) : 'sin';
     $tema  = ReunionesUI::tema($r);
@@ -369,6 +373,16 @@ if ($verId) {
           <?php endif; ?>
         </div>
       </div>
+
+      <?php if (count($partes) > 1): ?>
+      <nav class="vt-partes" aria-label="Partes de la grabación">
+        <span class="vt-partes__t"><?= UI::icono('MonitorPlay') ?> Zoom la grabó en <?= count($partes) ?> partes</span>
+        <?php foreach ($partes as $iP => $pt): $on = $pt['ver'] === $grab['ver']; ?>
+        <a class="vt-parte<?= $on ? ' is-on' : '' ?>" href="<?= e($url(['v' => (int)$r['id'], 'dia' => $vez['dia'], 'parte' => $iP + 1])) ?>"<?= $on ? ' aria-current="true"' : '' ?>>
+          <b>Parte <?= $iP + 1 ?></b><small><?= e(ReunionesUI::parteTexto($pt)) ?></small></a>
+        <?php endforeach; ?>
+      </nav>
+      <?php endif; ?>
 
       <div class="vt-asis">
         <?php $quienes = array_values(array_filter(array_map(fn($mid) => $miembros[$mid] ?? null, array_keys($entraron)))); ?>

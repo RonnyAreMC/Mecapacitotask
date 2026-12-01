@@ -202,15 +202,26 @@ final class ReunionesUI
      * abre desde Drive; mientras no llega, «esperando» (hasta dos días, o
      * mientras se revisa todo Drive); sin rastro y de hace días, «sin».
      * $dia: '' en una reunión suelta (la del último día que tenga).
-     * ['estado' => 'lista'|'espera'|'sin', 'ver' => enlace de Drive]
+     * ['estado' => 'lista'|'espera'|'sin', 'ver' => enlace de Drive de la parte principal,
+     *  'partes' => las instancias de Zoom de ese día, en orden (ZoomDrive::deReuniones)]
      */
     public static function grabacion(array $r, string $dia, int $termino, array $rastros): array
     {
         $porDia = $rastros['grab'][(string)($r['zoom_id'] ?? '')] ?? [];
         $g = $dia !== '' ? ($porDia[$dia] ?? null) : ($porDia ? $porDia[max(array_keys($porDia))] : null);
-        if ($g && $g['ver'] !== '') return ['estado' => 'lista', 'ver' => (string)$g['ver']];
-        if (($g && $g['pendiente']) || time() - $termino < 2 * 86400 || !empty($rastros['buscando'])) return ['estado' => 'espera', 'ver' => ''];
-        return ['estado' => 'sin', 'ver' => ''];
+        if ($g && $g['ver'] !== '') return ['estado' => 'lista', 'ver' => (string)$g['ver'], 'partes' => (array)($g['partes'] ?? [])];
+        if (($g && $g['pendiente']) || time() - $termino < 2 * 86400 || !empty($rastros['buscando'])) return ['estado' => 'espera', 'ver' => '', 'partes' => []];
+        return ['estado' => 'sin', 'ver' => '', 'partes' => []];
+    }
+
+    /** «11:24 am · 1 min» (o el peso, si no se sabe cuánto dura) de una parte de la grabación. */
+    public static function parteTexto(array $pt): string
+    {
+        $t = strtotime((string)($pt['inicio'] ?? ''));
+        $seg = (int)($pt['segundos'] ?? 0);
+        $cuanto = $seg > 0 ? max(1, (int)round($seg / 60)) . ' min'
+            : ((int)($pt['tamano'] ?? 0) > 0 && class_exists('ZoomDrive') ? ZoomDrive::bytes((int)$pt['tamano']) : '');
+        return ($t ? self::hora($t) : '') . ($cuanto !== '' ? ' · ' . $cuanto : '');
     }
 
     /** La transcripción de una vez, con las reglas de ZoomDrive::transcripcion: 'lista', 'espera' o 'sin'. */

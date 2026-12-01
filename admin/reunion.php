@@ -318,8 +318,9 @@ $esRelativo = in_array(mb_strtolower($diaA), ['hoy', 'mañana', 'ayer'], true);
             if (!$paso) {
                 echo $item('MonitorPlay', 'menta', 'Grabación y transcripción', 'Llegan aquí solas cuando termine (Drive las guarda cada hora).');
             } else {
+                $nPartes = count($grab['partes'] ?? []);
                 echo $item('MonitorPlay', 'menta', 'Grabación', match ($grab['estado']) {
-                        'lista' => 'Guardada en Drive.',
+                        'lista' => $nPartes > 1 ? 'Guardada en Drive en ' . $nPartes . ' partes: Zoom la cortó (alguien entró antes y salió, o se cayó y volvieron a entrar). Se abre la más larga.' : 'Guardada en Drive.',
                         'espera' => 'Esperando, aún no se ha guardado un respaldo.',
                         default => 'Sin grabación.',
                     },
@@ -327,6 +328,19 @@ $esRelativo = in_array(mb_strtolower($diaA), ['hoy', 'mañana', 'ayer'], true);
                         ? '<span class="ru-acc">' . ReunionesUI::ico('ds-enlace', 'Abrir la grabación en Drive', $grab['ver'], '', 'target="_blank" rel="noopener"')
                           . (is_file(__DIR__ . '/videoteca.php') ? ReunionesUI::ico('MonitorPlay', 'Verla aquí, en Reuniones', 'videoteca.php?v=' . (int)$r['id'] . '&dia=' . $vez['dia'], 'ru-ico--grab') : '') . '</span>'
                         : '');
+                // Cada parte (instancia de Zoom) con su hora y cuánto dura
+                if ($nPartes > 1) {
+                    echo '<li class="ru-partes"><ol class="ru-partes__lista">';
+                    foreach ($grab['partes'] as $iP => $pt) {
+                        $esPrin = $pt['ver'] === $grab['ver'];
+                        echo '<li class="ru-parte' . ($esPrin ? ' is-prin' : '') . '"><span class="ru-parte__txt"><b>Parte ' . ($iP + 1) . '</b> ' . e(ReunionesUI::parteTexto($pt))
+                            . ($esPrin ? ' <span class="ru-parte__tag">La más larga</span>' : '') . '</span><span class="ru-acc">'
+                            . ReunionesUI::ico('ds-enlace', 'Abrir la parte ' . ($iP + 1) . ' en Drive', $pt['ver'], '', 'target="_blank" rel="noopener"')
+                            . (is_file(__DIR__ . '/videoteca.php') ? ReunionesUI::ico('MonitorPlay', 'Ver la parte ' . ($iP + 1) . ' aquí, en Reuniones', 'videoteca.php?v=' . (int)$r['id'] . '&dia=' . $vez['dia'] . '&parte=' . ($iP + 1), 'ru-ico--grab') : '')
+                            . '</span></li>';
+                    }
+                    echo '</ol></li>';
+                }
                 // La transcripción para Claude Code: la misma descarga de siempre (actions.php la lee de Drive)
                 echo $item('NoteText', 'celeste', 'Transcripción', match ($trans) {
                         'lista' => 'Lista en Drive: bájala para llevarla a Claude Code.',

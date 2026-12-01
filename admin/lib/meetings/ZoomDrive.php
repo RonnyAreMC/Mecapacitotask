@@ -492,6 +492,15 @@ final class ZoomDrive
         return 'Usuario ' . min($n, (int)($e['u'] ?? 0) + 1) . ' de ' . $n . ' · ' . $meses[(int)date('n', $t) - 1] . ' ' . date('Y', $t);
     }
 
+    /** Cuánto dura un archivo de la grabación, en segundos (0 si Zoom no lo dice). */
+    private static function segundos(array $f, array $m): int
+    {
+        $a = strtotime((string)($f['recording_start'] ?? ''));
+        $b = strtotime((string)($f['recording_end'] ?? ''));
+        if ($a && $b && $b > $a) return $b - $a;
+        return max(0, (int)($m['duration'] ?? 0)) * 60;
+    }
+
     /** Guarda los archivos de una reunión grabada (sin repetir). Devuelve cuántos son nuevos. */
     private static function anotarReunion(array $m, string $host, array &$existentes, array $proyectos, array $reuniones, string $estadoNuevo = 'nuevo'): int
     {
@@ -520,6 +529,7 @@ final class ZoomDrive
                 'rec_type'   => (string)($f['recording_type'] ?? ''),
                 'ext'        => self::extension($f),
                 'tamano'     => (int)($f['file_size'] ?? 0),
+                'segundos'   => self::segundos($f, $m),
                 'tipo'       => self::tipo($f),
                 'nombre'     => self::nombre($inicio, $tema, $f, $videos),
                 'url'        => (string)$f['download_url'],
@@ -528,6 +538,8 @@ final class ZoomDrive
             ];
             if (isset($existentes[$id])) {
                 $ya = $existentes[$id];
+                // Cuánto dura (las anotadas antes no lo guardaban): sirve para elegir la parte buena del día
+                if ((int)($ya['segundos'] ?? 0) <= 0 && $fila['segundos'] > 0) self::tabla()->update((int)$ya['id'], ['segundos' => $fila['segundos']]);
                 // Lo que puede cambiar: el enlace de Zoom y, si todavía no se sube, el nombre
                 // y la carpeta (por ejemplo, la reunión ahora sí está en el panel). Lo que
                 // eligió el administrador a mano se respeta.
@@ -1000,6 +1012,7 @@ final class ZoomDrive
                 $nuevas++;
             }
             self::guardar(['auto_estado' => ['t' => time(), 'nuevas' => $nuevas]]);
+            self::completarDuraciones(20);
         }
         if (empty(self::conf()['escaneo']['terminado'])) {
             $resto = $segundos - (time() - $inicio);
@@ -1231,23 +1244,30 @@ final class ZoomDrive
 
     /**
      * Lo que hay en Drive de cada reunión: id de Zoom => fecha (AAAA-MM-DD) =>
-     * ['ver' => enlace de Drive del video (o del audio si no hay video), 'pendiente' => ¿falta algo por llegar?].
+     * ['ver' => enlace de Drive de la parte principal, 'pendiente' => ¿falta algo por llegar?,
+     *  'partes' => [['ver', 'inicio' => 'AAAA-MM-DD HH:MM', 'segundos', 'tamano'], …]].
+     *
+     * Zoom abre una instancia nueva (otro UUID) cada vez que la reunión se cierra
+     * y se vuelve a abrir: alguien entra un minuto antes, nadie llega y se va; o
+     * se cae y vuelven a entrar. Cada instancia trae su grabación. Antes el día se
+     * quedaba con la primera que encontraba (a veces la de 1 minuto); ahora se
+     * guardan todas como partes, en orden, y la principal es la más larga.
      */
     public static function deReuniones(array $zoomIds): array
     {
         $ids = array_flip(array_filter(array_map('strval', $zoomIds)));
         $out = [];
-        $mejor = [];
+        $mejor = [];   // [zid][día][uuid] => [posición de la vista, fila]
         foreach (self::tabla()->all() as $f) {
             $zid = (string)($f['reunion'] ?? '');
             if (!isset($ids[$zid])) continue;
             $dia = substr((string)$f['inicio'], 0, 10);
-            $out[$zid][$dia] ??= ['ver' => '', 'pendiente' => false];
+            $out[$zid][$dia] ??= ['ver' => '', 'pendiente' => false, 'partes' => []];
             if (!in_array($f['estado'] ?? '', self::LISTOS, true) || (string)($f['drive_id'] ?? '') === '') {
                 if (in_array($f['tipo'], ['video', 'audio'], true)) $out[$zid][$dia]['pendiente'] = true;
                 continue;
             }
-            // El video con la vista más completa; si no hay video, el audio
+            // De cada instancia, el video con la vista más completa; si no hay video, el audio
             if ($f['tipo'] === 'video') {
                 $pos = array_search((string)$f['rec_type'], self::VISTAS_VIDEO, true);
                 if ($pos === false) $pos = 50;
@@ -1256,11 +1276,59 @@ final class ZoomDrive
             } else {
                 continue;
             }
-            if (isset($mejor[$zid][$dia]) && $mejor[$zid][$dia] <= $pos) continue;
-            $mejor[$zid][$dia] = $pos;
-            $out[$zid][$dia]['ver'] = 'https://drive.google.com/file/d/' . rawurlencode((string)$f['drive_id']) . '/view';
+            $u = (string)($f['uuid'] ?? '') ?: (string)$f['inicio'];
+            if (isset($mejor[$zid][$dia][$u]) && $mejor[$zid][$dia][$u][0] <= $pos) continue;
+            $mejor[$zid][$dia][$u] = [$pos, $f];
+        }
+        foreach ($mejor as $zid => $dias) {
+            foreach ($dias as $dia => $porUuid) {
+                $partes = [];
+                foreach ($porUuid as [, $f]) {
+                    $partes[] = ['ver' => 'https://drive.google.com/file/d/' . rawurlencode((string)$f['drive_id']) . '/view',
+                                 'inicio' => (string)$f['inicio'], 'segundos' => (int)($f['segundos'] ?? 0), 'tamano' => (int)($f['tamano'] ?? 0)];
+                }
+                usort($partes, fn($a, $b) => strcmp($a['inicio'], $b['inicio']));
+                // La principal: la que más dura (si no se sabe, la más pesada)
+                $prin = $partes[0];
+                foreach ($partes as $pt) {
+                    $durA = $pt['segundos'] > 0 && $prin['segundos'] > 0;
+                    if ($durA ? $pt['segundos'] > $prin['segundos'] : $pt['tamano'] > $prin['tamano']) $prin = $pt;
+                }
+                $out[$zid][$dia]['ver'] = $prin['ver'];
+                $out[$zid][$dia]['partes'] = $partes;
+            }
         }
         return $out;
+    }
+
+    /**
+     * Completa cuánto dura cada parte guardada antes de que se anotara (lo lee de
+     * Drive), solo en los días con dos o más instancias, que es donde se elige.
+     * Devuelve cuántas completó. Las que Drive no sabe quedan con -1 para no repetirlas.
+     */
+    public static function completarDuraciones(int $max = 40): int
+    {
+        if (!self::driveListo()) return 0;
+        $porDia = [];
+        foreach (self::tabla()->all() as $f) {
+            if (!in_array($f['tipo'] ?? '', ['video', 'audio'], true) || !in_array($f['estado'] ?? '', self::LISTOS, true) || (string)($f['drive_id'] ?? '') === '') continue;
+            $porDia[(string)$f['reunion'] . '|' . substr((string)$f['inicio'], 0, 10)][(string)$f['uuid']][] = $f;
+        }
+        $hechas = 0;
+        foreach ($porDia as $porUuid) {
+            if (count($porUuid) < 2) continue;
+            foreach ($porUuid as $filas) {
+                foreach ($filas as $f) {
+                    if ((int)($f['segundos'] ?? 0) !== 0) continue;
+                    if ($hechas >= $max) return $hechas;
+                    [$codigo, $j] = self::drive('GET', self::url('drive') . '/files/' . rawurlencode((string)$f['drive_id']) . '?fields=videoMediaMetadata(durationMillis)&supportsAllDrives=true');
+                    $ms = (int)($j['videoMediaMetadata']['durationMillis'] ?? 0);
+                    if ($codigo === 200) self::tabla()->update((int)$f['id'], ['segundos' => $ms > 0 ? (int)round($ms / 1000) : -1]);
+                    $hechas++;
+                }
+            }
+        }
+        return $hechas;
     }
 
     /**

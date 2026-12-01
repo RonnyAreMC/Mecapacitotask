@@ -198,9 +198,9 @@ function actualizarPanel(array $opc): void
         'lib/whiteboard/Pizarra.php'   => ['function bloqueadoPara', 'function conDueno', 'self::bloqueadoPara($viejo, $por)', 'function ridNota', 'function tareasDe', 'function avisarRecordatorios', 'final class Pizarra', 'piz_elementos', 'function subirImagen', 'puedeVerReunion($r)', 'puedeEditarReunion($r)'],
         'pizarra_api.php'   => ["case 'guardar_hu_imagen':", '$origenHu = $idNota', 'PizarraHU::guardarImagen', 'notaCompartida(', 'Pizarra::tareasDe', 'accion=guardar', 'Pizarra::presentes'],
         'reuniones.php'     => ['ReunionesUI::proximasHtml', 'data-ru-tabs', 'ReunionesUI::cabecera'],
-        'videoteca.php'     => ['dlg-vt-avisar', 'data-ph="No aplica"', 'dlg-vt-ext', 'ReunionesUI::grabadas', 'data-vt-tabs', 'vt-buscar', 'data-visor-grupo', '$urlCanal', 'Reuniones::proyectoGeneral()'],
-        'reunion.php'       => ['Zoom::varias()', 'ru-dlg-justificar', 'ReunionesUI::vezDelDia', 'data-ru-serie', 'ru-quedo', 'ru-borrar', 'trasEliminar', 'puedeEditarReunion($r)', '\'agenda_hist\''],
-        'lib/meetings/reuniones_ui.php' => ["'zoom_cuenta' =>", 'Regresar</a>', 'function tarjetaVideo', 'function cabecera', 'PIZARRA_EMBED = true', 'final class ReunionesUI', 'reunion_entrar.php?id=', 'function rastros', 'function filaPasada', 'MARGEN_INGRESO', 'function selectorInvitados(', 'function marcaProyecto('],
+        'videoteca.php'     => ['vt-partes', 'dlg-vt-avisar', 'data-ph="No aplica"', 'dlg-vt-ext', 'ReunionesUI::grabadas', 'data-vt-tabs', 'vt-buscar', 'data-visor-grupo', '$urlCanal', 'Reuniones::proyectoGeneral()'],
+        'reunion.php'       => ['ru-partes', 'Zoom::varias()', 'ru-dlg-justificar', 'ReunionesUI::vezDelDia', 'data-ru-serie', 'ru-quedo', 'ru-borrar', 'trasEliminar', 'puedeEditarReunion($r)', '\'agenda_hist\''],
+        'lib/meetings/reuniones_ui.php' => ['function parteTexto', "'zoom_cuenta' =>", 'Regresar</a>', 'function tarjetaVideo', 'function cabecera', 'PIZARRA_EMBED = true', 'final class ReunionesUI', 'reunion_entrar.php?id=', 'function rastros', 'function filaPasada', 'MARGEN_INGRESO', 'function selectorInvitados(', 'function marcaProyecto('],
         'notas.php'         => ['nt-bienvenida'],
         'nota_ver.php'      => ['target="_blank" rel="noopener"', 'Ábrela en el panel'],
         'notas_api.php'     => ['API de «Mis notas»'],
@@ -231,7 +231,7 @@ function actualizarPanel(array $opc): void
         'equipo.php'        => ['eq-bajas', 'Copiar teléfono', 'eq-cards', 'equipos.php?desde='],
         'equipos.php'       => ['equipo_mover', 'data-eqo-mover'],
         'zoom_drive.php'    => ['ZoomDrive::paso', 'data-zd-seguir', 'List users', 'auto_estado', 'traspaso_paso'],
-        'lib/meetings/ZoomDrive.php' => ['function credenciales', 'function errorDrive', 'function faltanPermisos', 'function automatico', 'function deReuniones', 'function traspasoPaso'],
+        'lib/meetings/ZoomDrive.php' => ['function completarDuraciones', 'function credenciales', 'function errorDrive', 'function faltanPermisos', 'function automatico', 'function deReuniones', 'function traspasoPaso'],
         'lib/integrations/GoogleLogin.php' => ["'scope'", 'function flujo', 'oauth_drive_dueno'],
         'lib/mail/Mailer.php'    => ['function avisoDespliegue', 'function avisoVideo', '_adj_entrega', 'function urlRequerimiento', 'function invitacionRevision', 'Abrir la nota', 'function recordatorioNota', 'function recordatorioReunion', 'function enviarDirecto', 'codigoRecuperacion', '/auth/gmail.send', 'avisoRelease', 'seguimientoRequerimientos', 'function requerimientoCancelado', '\'Tipo\' => \'Reunión general\'', 'tienes una reunión general.', 'function avisoFirma'],
         'oauth_google.php'  => ['todosConBaja', 'oauth_drive', '/auth/drive', 'oauth_drive_dueno'],
@@ -598,6 +598,11 @@ function actualizarPanel(array $opc): void
             $rZ = ZoomDrive::resumen();
             nota('ok', 'Google Drive conectado (' . $cZ['email'] . ') · en cola: ' . $rZ['cola'] . ' · en Drive: ' . $rZ['drive']
                 . ' · liberado de Zoom: ' . ZoomDrive::bytes((int)$rZ['liberado_bytes']) . ($rZ['errores'] ? ' · con error: ' . $rZ['errores'] : ''));
+            // Reuniones que Zoom grabó en varias partes el mismo día: cuánto dura cada una (de Drive)
+            if (method_exists('ZoomDrive', 'completarDuraciones')) {
+                $durZ = ZoomDrive::completarDuraciones(150);
+                if ($durZ) nota('ok', 'Duración leída de Drive para ' . $durZ . ' parte(s) de grabaciones cortadas en varias instancias');
+            }
             $cronZ = json_decode((string)@file_get_contents($dir . '/data/cron_zoom_drive.json'), true);
             $haceZ = is_array($cronZ) ? time() - (int)($cronZ['t'] ?? 0) : null;
             ($haceZ !== null && $haceZ < 900)
