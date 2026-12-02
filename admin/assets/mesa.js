@@ -7,6 +7,7 @@
   const ahora = () => Date.now() / 1000 + desfase;
   const hm = (s) => {
     s = Math.max(0, Math.round(s));
+    if (s >= 86400) return Math.round(s / 86400) + ' días';
     if (s >= 3600) { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + ' h' + (m ? ' ' + m + ' min' : ''); }
     return Math.max(1, Math.ceil(s / 60)) + ' min';
   };
@@ -15,7 +16,7 @@
   const tick = () => {
     const t = ahora();
     let cambio = false;
-    pagina.querySelectorAll('.ma-slot[data-ini]').forEach((el) => {
+    pagina.querySelectorAll('.ma-slot[data-ini], .ma-cal__t[data-ini]').forEach((el) => {
       const ini = +el.dataset.ini, fin = +el.dataset.fin;
       const est = t >= fin ? 'pasado' : (t >= ini ? 'vivo' : 'futuro');
       if (est === el.dataset.estado) return;
@@ -31,11 +32,11 @@
       const lleno = el.querySelector('.ma-barra__lleno');
       if (lleno) lleno.style.width = Math.min(100, Math.max(0, 100 * (t - ini) / Math.max(1, fin - ini))) + '%';
       const txt = el.querySelector('[data-ma-quedan]');
-      if (txt) txt.textContent = t < fin ? 'quedan ' + hm(fin - t) : 'terminó';
+      if (txt) txt.textContent = t < fin ? hm(fin - t) : '—';
     });
     pagina.querySelectorAll('[data-ma-falta]').forEach((el) => {
       const ini = +(el.closest('[data-ini]')?.dataset.ini || 0);
-      if (ini) el.textContent = ini > t ? 'en ' + hm(ini - t) : 'ya empezó';
+      if (ini) el.textContent = ini > t ? 'en ' + hm(ini - t) : 'ahora';
     });
     // Empezó o terminó un turno: lo de arriba (quién atiende, qué sigue) se pide de nuevo
     if (cambio && !document.querySelector('dialog[open]')) location.reload();
@@ -50,7 +51,30 @@
     semanas.forEach((d) => { if (d !== actual) d.open = false; });
   }
 
-  // «Todos» / «Mis turnos»: atenúa los de los demás
+  // Calendario o semanas (se recuerda en el navegador)
+  const vista = (v) => {
+    pagina.querySelectorAll('[data-ma-panel]').forEach((p) => { p.hidden = p.dataset.maPanel !== v; });
+    pagina.querySelectorAll('[data-ma-vista]').forEach((b) => {
+      const on = b.dataset.maVista === v;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    try { localStorage.setItem('ma-vista', v); } catch (e) { /* sin almacenamiento */ }
+  };
+  pagina.querySelectorAll('[data-ma-vista]').forEach((b) => b.addEventListener('click', () => vista(b.dataset.maVista)));
+  try { const v = localStorage.getItem('ma-vista'); if (v === 'sem') vista('sem'); } catch (e) { /* sin almacenamiento */ }
+
+  // El calendario de otra persona
+  pagina.querySelectorAll('[data-ma-persona]').forEach((b) => b.addEventListener('click', () => {
+    pagina.querySelectorAll('[data-ma-persona]').forEach((o) => {
+      const on = o === b;
+      o.classList.toggle('is-on', on);
+      o.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    pagina.querySelectorAll('[data-ma-cal]').forEach((c) => { c.hidden = c.dataset.maCal !== b.dataset.maPersona; });
+  }));
+
+  // «Todos» / «Los míos» en las semanas: atenúa los de los demás
   const cron = pagina.querySelector('[data-ma-cron]');
   pagina.querySelectorAll('[data-ma-filtro]').forEach((b) => b.addEventListener('click', () => {
     const mios = b.dataset.maFiltro === 'mios';
