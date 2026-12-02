@@ -288,6 +288,20 @@ class UI
     <?php endif; ?>
 
     <?php
+    // Mesa de ayuda (lib/support/MesaAyuda.php): solo sus responsables, la coordinación y el administrador.
+    // El punto verde: la mesa está atendiendo ahora.
+    if (Auth::usuario() && is_file(__DIR__ . '/../support/MesaAyuda.php') && is_file(__DIR__ . '/../../mesa_ayuda.php')):
+        require_once __DIR__ . '/../support/MesaAyuda.php';
+        if (MesaAyuda::puedeVer()):
+            $mesaVivo = MesaAyuda::abierta();
+    ?>
+    <a href="mesa_ayuda.php" class="sidebar-link <?= $activo === 'mesa-ayuda' ? 'active' : '' ?>" title="Mesa de ayuda<?= $mesaVivo ? ': en vivo' : '' ?>">
+      <?= UI::icono('ds-soporte') ?> <span class="truncate">Mesa de ayuda</span>
+      <?php if ($mesaVivo): ?><span class="nav-vivo" aria-label="En vivo"></span><?php endif; ?>
+    </a>
+    <?php endif; endif; ?>
+
+    <?php
     // Grupos del menú, como «Proyectos»: desplegada la barra, sus enlaces se ven en
     // línea bajo su título; plegada, un solo botón que abre la lista al costado.
     $navLink = function (string $href, string $clave, string $icono, string $texto, string $title = '', string $badge = '') use ($activo): string {

@@ -8292,6 +8292,15 @@ html.sb-collapsed .nav-badge-fin {
   }
 }
 
+/* Mesa de ayuda (mesa_ayuda.php): el punto verde de «en vivo» al final de su fila;
+   con la barra plegada, en la esquina del icono como los contadores */
+.nav-vivo { position: relative; flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--success, #2E9E5B); }
+.nav-vivo::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: mc-data-wave 2s ease-out infinite; }
+html.sb-collapsed .sidebar-link:has(.nav-vivo) { position: relative; }
+html.sb-collapsed .nav-vivo { display: block; position: absolute; top: 6px; right: 14px; }
+@media (max-width: 900px) { .sidebar-menu .nav-vivo { position: relative !important; top: auto !important; right: auto !important; } }
+@media (prefers-reduced-motion: reduce) { .nav-vivo::after { animation: none; } }
+
 /* Filtro por rol del selector de personas (una fila de nueve botones ocupaba
    más que la propia lista, así que el filtro es un select) */
 .carga-filtro { display: flex; align-items: center; gap: 9px; min-width: 0; }

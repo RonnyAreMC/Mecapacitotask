@@ -1133,6 +1133,47 @@ switch ($accion) {
             redirigir('colorimetria.php?v=config', $e->getMessage(), 'error');
         }
 
+    /* ---------- Mesa de ayuda (lib/support/MesaAyuda.php · mesa_ayuda.php): administrador o coordinación ---------- */
+    case 'mesa_sala':
+    case 'mesa_cuenta':
+    case 'mesa_clave':
+    case 'mesa_turno':
+        require_once __DIR__ . '/lib/support/MesaAyuda.php';
+        if (!MesaAyuda::puedeEditar()) redirigir('mesa_ayuda.php', 'Solo la coordinación de la mesa cambia esto.', 'error');
+        $confM = MesaAyuda::conf();
+        if ($accion === 'mesa_sala') {
+            $salaM = (string)($_POST['sala'] ?? '');
+            if (!isset($confM['salas'][$salaM])) redirigir('mesa_ayuda.php', 'Esa sala no existe.', 'error');
+            $urlM = trim((string)($_POST['url'] ?? ''));
+            if ($urlM !== '' && !preg_match('#^https://[^\s]+$#i', $urlM)) redirigir('mesa_ayuda.php', 'El enlace de la sala debe empezar con https://', 'error');
+            $confM['salas'][$salaM] = array_replace($confM['salas'][$salaM], [
+                'url' => $urlM,
+                'id' => mb_substr(trim((string)($_POST['id_reunion'] ?? '')), 0, 40),
+                'codigo' => mb_substr(trim((string)($_POST['codigo'] ?? '')), 0, 40),
+            ]);
+            MesaAyuda::guardarConf(['salas' => $confM['salas']]);
+            redirigir('mesa_ayuda.php', 'Listo: se guardó la sala de ' . MesaAyuda::nombreSala($salaM) . '.');
+        }
+        if ($accion === 'mesa_cuenta') {
+            $nM = (int)($_POST['n'] ?? 0);
+            if (!isset($confM['responsables'][$nM])) redirigir('mesa_ayuda.php', 'Ese responsable no existe.', 'error');
+            $correoM = trim((string)($_POST['correo'] ?? ''));
+            if ($correoM !== '' && !filter_var($correoM, FILTER_VALIDATE_EMAIL)) redirigir('mesa_ayuda.php', 'Ese correo no es válido.', 'error');
+            $midM = (int)($_POST['miembro'] ?? 0);
+            if ($midM && !(new MiembroRepo())->buscar($midM)) redirigir('mesa_ayuda.php', 'Esa persona no está en el equipo.', 'error');
+            $otroM = MesaAyuda::numeroDe($midM);
+            if ($midM && $otroM && $otroM !== $nM) redirigir('mesa_ayuda.php', 'Esa persona ya es el responsable ' . $otroM . '.', 'error');
+            $confM['responsables'][$nM] = ['miembro' => $midM, 'correo' => $correoM];
+            MesaAyuda::guardarConf(['responsables' => $confM['responsables']]);
+            redirigir('mesa_ayuda.php', 'Listo: se guardó el responsable ' . $nM . '.');
+        }
+        if ($accion === 'mesa_clave') {
+            MesaAyuda::guardarConf(['clave' => mb_substr(trim((string)($_POST['clave'] ?? '')), 0, 60)]);
+            redirigir('mesa_ayuda.php', 'Listo: se guardó la clave de las cuentas.');
+        }
+        $okM = MesaAyuda::cambiarResponsable((int)($_POST['turno'] ?? 0), (int)($_POST['n'] ?? 0));
+        redirigir('mesa_ayuda.php', $okM ? 'Listo: el turno cambió de responsable. Los avisos le llegan a quien entra.' : 'No se pudo cambiar ese turno.', $okM ? 'success' : 'error');
+
     /* ---------- Calendario general: los feriados nacionales (lib/releases/Feriados.php · calendario.php) ---------- */
     case 'feriado_agregar':
     case 'feriado_quitar':

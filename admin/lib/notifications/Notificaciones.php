@@ -36,6 +36,7 @@ final class Notif
         'release'       => ['Releases', 'ruta', 'petroleo'],
         'video'         => ['Video', 'video', 'cian'],
         'firma'         => ['Firma de documento', 'firma', 'petroleo'],
+        'mesa'          => ['Mesa de ayuda', 'soporte', 'verde'],
     ];
 
     private static ?JsonStore $store = null;

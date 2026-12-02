@@ -72,6 +72,17 @@ if (is_file(__DIR__ . '/../lib/whiteboard/Notas.php')) {
     }
 }
 
+// La mesa de ayuda (lib/support/MesaAyuda.php): a cada responsable, el día anterior y unos minutos antes de su turno
+if (is_file(__DIR__ . '/../lib/support/MesaAyuda.php')) {
+    require_once __DIR__ . '/../lib/support/MesaAyuda.php';
+    try {
+        $nMesa = MesaAyuda::avisar();
+        if ($nMesa) echo date('Y-m-d H:i:s') . ' · avisos de la mesa de ayuda: ' . $nMesa . "\n";
+    } catch (Throwable $e) {
+        echo 'Mesa de ayuda: ' . $e->getMessage() . "\n";
+    }
+}
+
 // El horario de subidas (lib/deploys/Cronograma.php): toma los builds de GitLab y, a la hora de cada proyecto,
 // registra la subida y avisa a todos. Va al final de cada vuelta, y también si el correo está apagado.
 $cronograma = function (): string {

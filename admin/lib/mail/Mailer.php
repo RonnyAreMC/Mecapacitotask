@@ -862,6 +862,27 @@ class Mailer
     }
 
     /**
+     * Mesa de ayuda (lib/support/MesaAyuda.php): el turno de mañana o el que
+     * empieza en unos minutos. $filas: [etiqueta => texto]; $url, el enlace de
+     * la sala de Teams (vacío: el botón lleva al cronograma del panel).
+     */
+    public static function avisoMesa(array $miembro, string $asunto, string $titulo, string $intro, array $filas, string $nota, string $url, string $boton): true|string|null
+    {
+        if (!self::listo() || empty($miembro['email'])) {
+            return null;
+        }
+        $acento = Config::all()['color_secundario'] ?? '#2B76F7';
+        $nombre = e(explode(' ', trim($miembro['nombre'] ?? ''))[0] ?: '');
+        $cuerpo = self::encabezado($acento, '&#9200;', e($titulo), ($nombre !== '' ? 'Hola ' . $nombre . ', ' : '') . e($intro))
+            . self::detalle((string)($filas['Mesa'] ?? 'Mesa de ayuda'), array_map(fn($v) => e((string)$v), array_diff_key(array_filter($filas, fn($v) => (string)$v !== ''), ['Mesa' => 1])))
+            . ($nota !== ''
+                ? '<div style="margin-top:16px;padding:12px 16px;border-left:3px solid ' . $acento . ';background:#f7f8fa;color:#1d1d1f;font-size:14px;line-height:1.55;">' . e($nota) . '</div>'
+                : '');
+        $abs = preg_match('#^https://#i', $url) ? $url : self::urlPagina('mesa_ayuda.php');
+        return self::enviar($miembro['email'], $asunto, self::plantilla($cuerpo, $abs, $abs !== '' ? $boton : ''));
+    }
+
+    /**
      * Despliegues (lib/deploys/Cronograma.php): a un correo o a un grupo (uae@…),
      * cuando empieza el despliegue de un proyecto, cuando ya está en el servidor
      * de pruebas o si se detuvo. $filas: [etiqueta => texto]; $lista: renglones
