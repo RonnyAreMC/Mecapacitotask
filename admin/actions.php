@@ -101,6 +101,10 @@ $accionesDeCualquiera = [
     // Firma de documentos: cada quien su firma; en los documentos, cada acción
     // comprueba por dentro su turno o que el documento sea suyo (Firmas::*)
     'firma_mia_guardar', 'firma_mia_quitar', 'firma_cert_guardar', 'firma_cert_olvidar', 'informe_generar_mio', 'informe_editar', 'firma_doc_crear', 'firma_doc_editar', 'firma_doc_enviar', 'firma_doc_firmar', 'firma_doc_rechazar', 'firma_doc_eliminar',
+    // Mesa de ayuda: la coordinación no siempre es administradora (dentro: MesaAyuda::puedeEditar)
+    'mesa_sala', 'mesa_cuenta', 'mesa_clave', 'mesa_turno',
+    // Actividades complementarias: cada quien las suyas; validar, quien lleva el proyecto (dentro: Actividades::*)
+    'act_propia', 'act_req', 'act_participar', 'act_validar',
 ];
 
 if (!in_array($accion, $accionesPublicas, true)) {
@@ -1173,6 +1177,50 @@ switch ($accion) {
         }
         $okM = MesaAyuda::cambiarResponsable((int)($_POST['turno'] ?? 0), (int)($_POST['n'] ?? 0));
         redirigir('mesa_ayuda.php', $okM ? 'Listo: el turno cambió de responsable. Los avisos le llegan a quien entra.' : 'No se pudo cambiar ese turno.', $okM ? 'success' : 'error');
+
+    /* ---------- Actividades complementarias (lib/tasks/Actividades.php · actividades.php) ----------
+       Tarea propia, participación en una tarea ajena o un requerimiento suelto, y
+       la validación de quien lleva el proyecto. Los modales envían por fetch: si
+       algo no pasa el filtro, el error se muestra en el modal sin perder lo escrito. */
+    case 'act_propia':
+    case 'act_req':
+    case 'act_participar':
+    case 'act_validar':
+        require_once __DIR__ . '/lib/tasks/Actividades.php';
+        $yoA = Auth::usuario();
+        $ajaxA = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
+        $volverA = preg_match('#^(actividades|proyecto)\.php(\?[\w=&%-]*)?$#', (string)($_POST['volver'] ?? '')) ? (string)$_POST['volver'] : 'actividades.php';
+        $finA = function (bool $ok, string $msg) use ($ajaxA, $volverA): never {
+            if ($ajaxA) {
+                if ($ok) $_SESSION['flash'][] = ['success', $msg];
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok' => $ok, 'error' => $ok ? '' : $msg, 'url' => $volverA], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            redirigir($volverA, $msg, $ok ? 'success' : 'error');
+        };
+        if (verComo() || Auth::esSupervisor()) $finA(false, 'Desde esta vista no se registran actividades.');
+        if ($accion === 'act_propia') {
+            $rA = Actividades::crearPropia($yoA, $_POST);
+            if (is_string($rA)) $finA(false, $rA);
+            $valA = Actividades::validacionDe($rA)['estado'] === 'validada';
+            $finA(true, 'Listo: «' . $rA['titulo'] . '» quedó en el tablero' . ($valA ? ' y en tu informe semanal.' : '. Cuando la valide quien lleva el proyecto, cuenta en tu informe.'));
+        }
+        if ($accion === 'act_req') {
+            $rA = Actividades::crearReqPropio($yoA, $_POST);
+            if (is_string($rA)) $finA(false, $rA);
+            $valA = Actividades::validacionDe($rA)['estado'] === 'validada';
+            $finA(true, 'Listo: «' . $rA['titulo'] . '» quedó en Requerimientos a tu nombre' . ($valA ? ' y en tu informe semanal.' : '. Cuando lo valide un administrador, cuenta en tu informe.'));
+        }
+        if ($accion === 'act_participar') {
+            $rA = Actividades::registrarParticipacion($yoA, $_POST);
+            if (is_string($rA)) $finA(false, $rA);
+            $finA(true, 'Listo: tu participación en «' . $rA['titulo'] . '» quedó registrada. Va en tu informe y la confirma quien tiene esa actividad.');
+        }
+        $claseA = in_array($_POST['clase'] ?? '', ['part', 'req'], true) ? (string)$_POST['clase'] : 'tarea';
+        $rA = Actividades::validar($claseA, (int)($_POST['id'] ?? 0), ($_POST['cuenta'] ?? '') === '1', (string)($_POST['motivo'] ?? ''), $yoA);
+        if (is_string($rA)) $finA(false, $rA);
+        $finA(true, ($_POST['cuenta'] ?? '') === '1' ? 'Listo: cuenta para su informe semanal.' : 'Listo: no cuenta. Le avisamos con tu motivo.');
 
     /* ---------- Calendario general: los feriados nacionales (lib/releases/Feriados.php · calendario.php) ---------- */
     case 'feriado_agregar':
@@ -5938,6 +5986,7 @@ switch ($accion) {
         $docI = Firmas::buscar((int)($_POST['id'] ?? 0));
         if (!$docI || !Firmas::puedeGestionar($docI, $yoI)) redirigir('firmas.php', 'Solo la persona del informe (o un administrador) puede corregirlo.', 'error');
         $rI = InformeSemanal::editarContenido($docI, $yoI, $_POST);
+        if ($rI === true && InformeSemanal::$quitadas !== '') redirigir('firma.php?id=' . $docI['id'], 'Informe actualizado. ' . InformeSemanal::$quitadas, 'warning');
         redirigir('firma.php?id=' . $docI['id'], $rI === true ? 'Informe actualizado.' : $rI, $rI === true ? 'success' : 'error');
 
     case 'firma_cert_guardar':

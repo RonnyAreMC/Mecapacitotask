@@ -375,7 +375,7 @@ final class FirmasUI
         $avisos = [];
         if ($sinReg) $avisos[] = $sinReg . ($sinReg === 1 ? ' reunión sale «Sin registro»' : ' reuniones salen «Sin registro»');
         if (empty($c['sin_commits']) && (int)($k['commits'] ?? 0) === 0) $avisos[] = 'no hay commits en la semana';
-        if ((int)($k['tareas'] ?? 0) === 0 && !array_filter((array)($c['extra'] ?? []))) $avisos[] = 'no hay tareas cerradas';
+        if ((int)($k['tareas'] ?? 0) === 0 && !array_filter((array)($c['extra'] ?? [])) && empty($c['complementarias'])) $avisos[] = 'no hay tareas cerradas';
         $hayCat = (bool)array_filter($cat);
         ob_start();
         ?>
@@ -403,9 +403,14 @@ final class FirmasUI
         <?php if ($acts): ?>
         <ul class="fi-acts"><?php foreach ($acts as $a): ?><li><span class="truncate" title="<?= e((string)$a['actividad']) ?>"><?= e((string)$a['actividad']) ?></span><small><?= e((string)$a['origen']) ?> · <?= e((string)$a['fecha']) ?></small></li><?php endforeach; ?></ul>
         <?php else: ?><span class="mc-field__hint">No cerraste tareas ni requerimientos en el Hub esta semana.</span><?php endif; ?></div>
+      <?php $compl = (array)($c['complementarias'] ?? []); if ($compl): ?>
+      <div class="mc-field"><span class="mc-field__label">Actividades complementarias</span>
+        <ul class="fi-acts"><?php foreach ($compl as $a): ?><li><span class="truncate" title="<?= e((string)$a['actividad']) ?>"><?= e((string)$a['actividad']) ?></span><small><?= e((string)($a['contexto'] ?? '')) ?> · <?= e((string)($a['fecha'] ?? '')) ?> · <?= e((string)($a['estado'] ?? '')) ?></small></li><?php endforeach; ?></ul>
+        <span class="mc-field__hint">Tus tareas propias y participaciones (Mis actividades). Se actualizan al guardar.</span></div>
+      <?php endif; ?>
       <div class="mc-field"><label class="mc-field__label" for="fi-extra">Otras actividades</label>
         <div class="mc-input mc-input--multiline"><textarea class="mc-input__control" id="fi-extra" name="extra" rows="3" placeholder="Una por línea. Ej.: Reunión con el cliente de la UAE para revisar el cronograma"><?= e(implode("\n", (array)($c['extra'] ?? []))) ?></textarea></div>
-        <span class="mc-field__hint">Lo que hiciste y no está en el Hub. Van en la misma tabla.</span></div>
+        <span class="mc-field__hint">Lo que hiciste y no está en el Hub, con el tema (módulo, documento, reunión). Lo personal no cuenta.</span></div>
       <div class="mc-field"><label class="mc-field__label" for="fi-pend">En curso y próximos pasos</label>
         <div class="mc-input mc-input--multiline"><textarea class="mc-input__control" id="fi-pend" name="pendientes" rows="4" placeholder="Uno por línea"><?= e(implode("\n", (array)($c['pendientes'] ?? []))) ?></textarea></div></div>
       <?php if ($hayCat || !empty($c['justificaciones'])): ?>

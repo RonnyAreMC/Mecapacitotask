@@ -94,6 +94,26 @@ foreach ((new IntercambioRepo())->delProyecto((int)$t['proyecto_id']) as $x) {
                    'motivo' => 'intercambio', 'texto' => 'Por un intercambio, pasó de ' . ($nombre($sale) ?: 'alguien') . ' a ' . ($nombre($entra) ?: 'alguien')
                    . ' (' . mb_strtolower(Catalogo::motivoIntercambio((string)($x['motivo'] ?? 'otro'))) . ')' . ($porQue !== '' ? ': «' . mb_substr($porQue, 0, 200) . '»' : '')];
 }
+// Actividades complementarias (lib/tasks/Actividades.php): la validación de una
+// tarea propia y quién registró que participó en esta tarea (el responsable no cambia)
+if (is_file(__DIR__ . '/lib/tasks/Actividades.php')) {
+    require_once __DIR__ . '/lib/tasks/Actividades.php';
+    if (Actividades::esPropia($t)) {
+        $vA = Actividades::validacionDe($t);
+        if ($vA['estado'] !== 'pendiente' && $vA['en'] !== '') {
+            $historia[] = ['t' => $vA['en'], 'tipo' => 'validacion', 'por' => $nombre($vA['por']), 'motivo' => '',
+                           'texto' => $vA['estado'] === 'validada' ? 'Se validó como tarea propia: cuenta en el informe semanal' : 'No cuenta para el informe: «' . mb_substr($vA['motivo'], 0, 200) . '»'];
+        }
+    }
+    foreach (Actividades::participacionesEn('tarea', $id) as $pA) {
+        $tipoA = Actividades::TIPOS[$pA['tipo_act'] ?? ''][0] ?? 'Actividad';
+        $historia[] = ['t' => (string)($pA['creado'] ?? ''), 'tipo' => 'participacion', 'por' => $nombre((int)$pA['miembro_id']), 'motivo' => '',
+                       'texto' => 'Registró su participación (' . mb_strtolower($tipoA) . ((float)($pA['horas'] ?? 0) > 0 ? ', ' . Actividades::horas((float)$pA['horas']) : '') . '): «'
+                           . mb_substr((string)$pA['detalle'], 0, 200) . '»'
+                           . match ((string)($pA['estado'] ?? '')) { 'confirmada' => ' · confirmada por ' . ($nombre((int)$pA['revisor_id']) ?: 'el responsable'),
+                               'rechazada' => ' · no cuenta: ' . mb_substr((string)$pA['motivo'], 0, 120), default => ' · por confirmar' }];
+    }
+}
 usort($historia, fn($a, $b) => strcmp($a['t'], $b['t']));
 // Terminada antes del historial: la fecha que se guardaba al completarla
 if ($finReal === '' && in_array($t['estado'] ?? '', $finales, true)) $finReal = (string)($t['completada_en'] ?? '');

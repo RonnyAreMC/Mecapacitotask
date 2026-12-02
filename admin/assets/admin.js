@@ -2481,7 +2481,7 @@ function dtPintarTraza(dlg, cajas, d, id) {
   const plazo = (rot, val, nota) => '<div><span>' + rot + '</span><b>' + (val ? esc(val) : '<i>' + nota + '</i>') + '</b></div>';
   const plan = d.inicio_plan || d.fin_plan ? (d.inicio_plan ? dtFecha(d.inicio_plan) : '—') + ' → ' + (d.fin_plan ? dtFecha(d.fin_plan) : '—') : '';
   const motivo = (m) => m === 'intercambio' ? 'por un intercambio' : m.startsWith('commit ') ? 'por el ' + m : m;
-  const ICONOS = { creada: 'fa-plus', estado: 'fa-arrow-right', asignados: 'fa-user-group', intercambio: 'fa-right-left', colaborador: 'fa-user-plus',
+  const ICONOS = { creada: 'fa-plus', estado: 'fa-arrow-right', asignados: 'fa-user-group', intercambio: 'fa-right-left', colaborador: 'fa-user-plus', participacion: 'fa-handshake', validacion: 'fa-clipboard-check',
                    fechas: 'fa-calendar', prioridad: 'fa-flag', titulo: 'fa-pen' };
   cajas.historia.innerHTML = '<div class="dt-plazos">' + plazo('Planificada', plan, 'sin fechas') + plazo('Empezó', dtFecha(d.inicio_real), 'todavía no')
     + plazo('Terminó', dtFecha(d.fin_real), 'todavía no') + '</div>'

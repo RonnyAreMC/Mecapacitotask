@@ -137,15 +137,26 @@ final class InformePdf
             if (($c['commits_nota'] ?? '') !== '') $this->parrafo((string)$c['commits_nota'], self::GRIS, 8.5);
         }
 
-        // 3. Tareas realizadas (las del Hub y las que la persona agregó)
+        // 3. Tareas realizadas (las asignadas en el Hub)
         $this->titulo('Tareas realizadas');
         $acts = array_values(array_filter((array)($c['actividades'] ?? []), fn($a) => !str_starts_with((string)($a['origen'] ?? ''), 'Requerimiento')));
-        foreach ((array)($c['extra'] ?? []) as $e) if (trim((string)$e) !== '') $acts[] = ['actividad' => trim((string)$e), 'origen' => 'Otra actividad', 'fecha' => ''];
         if (!$acts) {
-            $this->parrafo('Sin tareas cerradas en el Hub esta semana.', self::GRIS);
+            $this->parrafo('Sin tareas asignadas cerradas en el Hub esta semana.', self::GRIS);
         } else {
             $this->tabla([['N.º', 0.07], ['Tarea', 0.53], ['Proyecto', 0.25], ['Terminada', 0.15, 'der']],
                 array_map(fn($i, $a) => [(string)($i + 1), $a['actividad'], $a['origen'], $a['fecha']], array_keys($acts), $acts));
+        }
+
+        // 3b. Actividades complementarias: tareas propias, participaciones en lo de otros
+        // (lib/tasks/Actividades.php, sin lo que se marcó «No cuenta») y lo que la persona agregó a mano
+        $compl = array_values((array)($c['complementarias'] ?? []));
+        foreach ((array)($c['extra'] ?? []) as $e) if (trim((string)$e) !== '') $compl[] = ['actividad' => trim((string)$e), 'contexto' => 'Declarada en el informe', 'fecha' => '', 'estado' => 'Declarada'];
+        if ($compl) {
+            $this->titulo('Actividades complementarias');
+            $this->parrafo('Trabajo fuera de las tareas asignadas, con su validación: las tareas propias, el PO o el SM del proyecto; los requerimientos propios, un administrador; las participaciones, quien tiene la actividad.', self::GRIS, 8.5);
+            $this->tabla([['N.º', 0.05], ['Actividad', 0.39], ['Contexto', 0.27], ['Fecha', 0.13], ['Estado', 0.16, 'der']],
+                array_map(fn($i, $a) => [(string)($i + 1), (string)$a['actividad'], (string)($a['contexto'] ?? ''), (string)($a['fecha'] ?? ''), (string)($a['estado'] ?? '')], array_keys($compl), $compl), 9,
+                fn($fila) => in_array($fila[4], ['Validada', 'Confirmada'], true) ? self::VERDE : self::GRIS);
         }
 
         // 4. Requerimientos sueltos (si aplica)

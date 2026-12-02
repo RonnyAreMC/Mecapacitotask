@@ -192,6 +192,13 @@ $scrumProyecto = ProyectoRepo::scrumDe($proyecto);
 $poProyecto = ProyectoRepo::poDe($proyecto);
 // Crear/editar tareas: solo el PO, el Scrum Master del proyecto y el admin.
 $puedeTareas = puedeGestionarTareas($id);
+// Quien participa sin llevar el proyecto se anota sus tareas propias (lib/tasks/Actividades.php):
+// quedan en el tablero y las valida el PO o el SM antes de contar en su informe semanal.
+$puedePropia = false;
+if (!$puedeTareas && !$esSupervisor && !$verComo && is_file(__DIR__ . '/lib/tasks/actividades_ui.php')) {
+    require_once __DIR__ . '/lib/tasks/actividades_ui.php';
+    $puedePropia = isset(Actividades::proyectosPara((int)(Auth::usuario()['id'] ?? 0))[$id]);
+}
 // Admin o Scrum de este proyecto: manda en el tablero (p. ej. puede bajarse
 // las tareas de todo el equipo, no solo las suyas).
 $puedeGestionar = puedeGestionar($id);
@@ -922,6 +929,9 @@ if ($conSprints) {
       <?php if ($puedeTareas): ?>
       <button type="button" class="rs-boton rs-boton--icono rs-boton--primario" aria-label="Nueva tarea" data-ds-tip="Nueva tarea"
               onclick="document.getElementById('dlg-nueva-tarea').showModal()"><?= UI::icono('ds-mas') ?></button>
+      <?php elseif ($puedePropia): ?>
+      <button type="button" class="rs-boton rs-boton--icono rs-boton--primario" aria-label="Tarea propia" data-ds-tip="Tarea propia: la valida el PO o el SM"
+              data-act-abrir="dlg-act-propia"><?= UI::icono('ds-mas') ?></button>
       <?php endif; ?>
     </div>
     </div>
@@ -1371,6 +1381,10 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
     <?php if ($puedeTareas): ?>
     <button type="button" class="btn-primary btn-meca btn-agregar btn-sm" onclick="document.getElementById('dlg-nueva-tarea').showModal()">
       <i class="fa-solid fa-plus"></i> Nueva tarea
+    </button>
+    <?php elseif ($puedePropia): ?>
+    <button type="button" class="btn-primary btn-meca btn-agregar btn-sm" data-act-abrir="dlg-act-propia">
+      <?= UI::iconoDS('mas', 16) ?> Tarea propia
     </button>
     <?php endif; ?>
   </div>
@@ -2884,4 +2898,9 @@ $tAbrir = (int)($_GET['tarea'] ?? 0) > 0 ? (new TareaRepo())->buscar((int)$_GET[
 
 <?php if ($relPanel) echo rlRecursosJs('release', Releases::puedeEditar(), $miembros); /* el panel del ítem y el Gantt (assets/releases.js) */ ?>
 <?php if ($conSprints): ?><script src="<?= asset('assets/backlog.js') ?>" defer></script><?php endif; ?>
+<?php if ($puedePropia): /* tarea propia (lib/tasks/actividades_ui.php) */ ?>
+<link rel="stylesheet" href="<?= asset('assets/actividades.css') ?>">
+<?= ActividadesUI::modalPropia([], $id, 'proyecto.php?id=' . $id) ?>
+<script src="<?= asset('assets/actividades.js') ?>" defer></script>
+<?php endif; ?>
 <?php UI::fin(); ?>

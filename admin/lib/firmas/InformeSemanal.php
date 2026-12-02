@@ -191,6 +191,23 @@ final class InformeSemanal
      * cerradas y en curso, requerimientos sueltos, commits en los repositorios
      * de sus proyectos y las reuniones a las que estaba invitada (con su ingreso).
      */
+    /** ¿Está el módulo de actividades complementarias? (lib/tasks/Actividades.php) */
+    private static function conActividades(): bool
+    {
+        if (class_exists('Actividades')) return true;
+        if (!is_file(__DIR__ . '/../tasks/Actividades.php')) return false;
+        require_once __DIR__ . '/../tasks/Actividades.php';
+        return true;
+    }
+
+    /** Las actividades complementarias de esa persona en la semana del informe (clave «2026-W48»), al día. */
+    private static function complementariasDe(int $uid, string $clave): ?array
+    {
+        if ($uid <= 0 || !self::conActividades() || !preg_match('/^\d{4}-W\d{2}$/', $clave) || !($ts = strtotime($clave))) return null;
+        $sem = self::semana($ts);
+        return Actividades::paraInforme($uid, $sem['desde'], $sem['hasta']);
+    }
+
     public static function datos(array $m, array $sem): array
     {
         $uid = (int)$m['id'];
@@ -201,12 +218,17 @@ final class InformeSemanal
         $hechas = [];
         $curso = [];
         $conTareas = [];
+        $conAct = self::conActividades();
         foreach ((new TareaRepo())->todas() as $t) {
             if (!TareaRepo::tieneAsignado($t, $uid)) continue;
             $pid = (int)($t['proyecto_id'] ?? 0);
             $conTareas[$pid] = true;
+            // Tareas propias: las terminadas van como actividad complementaria (abajo); las que no cuentan, a ningún lado
+            $propia = $conAct && Actividades::esPropia($t);
+            if ($propia && Actividades::rechazada($t)) continue;
             $fin = substr((string)($t['completada_en'] ?? ''), 0, 10);
             if (in_array($t['estado'] ?? '', $finales, true)) {
+                if ($propia) continue;
                 if ($fin !== '' && $fin >= $sem['desde'] && $fin <= $sem['hasta']) {
                     $hechas[] = ['actividad' => (string)$t['titulo'], 'origen' => $nombreP($pid) ?: 'Tarea', 'fecha' => date('d/m/Y', strtotime($fin)), 'orden' => $fin];
                 }
@@ -221,6 +243,8 @@ final class InformeSemanal
             if (!RequerimientoRepo::tieneAsignado($r, $uid)) continue;
             $fin = substr((string)($r['cerrado_en'] ?? ''), 0, 10);
             $est = (string)($r['estado'] ?? '');
+            // Requerimiento propio: atendido va como actividad complementaria; si no cuenta, a ningún lado
+            if ($conAct && Actividades::esPropia($r) && (Actividades::rechazada($r) || $est === 'hecho')) continue;
             if ($est === 'hecho') {
                 if ($fin === '' || $fin < $sem['desde'] || $fin > $sem['hasta']) continue;
                 $nReqs++;
@@ -243,6 +267,8 @@ final class InformeSemanal
             'reqs' => array_slice($reqs, 0, 20),
             'n_reqs' => $nReqs,
             'n_tareas' => count(array_filter($hechas, fn($h) => !str_starts_with($h['origen'], 'Requerimiento'))),
+            // Tareas propias y participaciones en lo de otros (lib/tasks/Actividades.php), sin lo que «No cuenta»
+            'complementarias' => $conAct ? Actividades::paraInforme($uid, $sem['desde'], $sem['hasta']) : [],
             'commits' => $commits, 'commits_proyecto' => $porProy, 'commits_nota' => $notaCommits,
             'reuniones' => self::reuniones($uid, $sem),
         ];
@@ -357,6 +383,8 @@ final class InformeSemanal
         if ($nC) $partes[] = 'registré ' . $nC . ($nC === 1 ? ' commit' : ' commits') . ' en ' . $nP . ($nP === 1 ? ' proyecto' : ' proyectos');
         if ($nT) $partes[] = 'cerré ' . $nT . ($nT === 1 ? ' tarea' : ' tareas');
         if ($nR) $partes[] = 'atendí ' . $nR . ($nR === 1 ? ' requerimiento suelto' : ' requerimientos sueltos');
+        $nA = count($d['complementarias'] ?? []);
+        if ($nA) $partes[] = 'registré ' . $nA . ($nA === 1 ? ' actividad complementaria' : ' actividades complementarias');
         $base = 'Durante la semana ' . $sem['texto'] . ' ' . ($partes ? implode(', ', array_slice($partes, 0, -1)) . (count($partes) > 1 ? ' y ' : '') . end($partes) : 'no cerré actividades registradas en el Hub')
             . '.' . ($reu ? ' Ingresé a ' . $asis . ' de ' . count($reu) . ' reuniones agendadas.' : '')
             . (count($d['curso']) ? ' Sigo con ' . count($d['curso']) . (count($d['curso']) === 1 ? ' pendiente' : ' pendientes') . ' en curso.' : '');
@@ -370,6 +398,7 @@ final class InformeSemanal
         $texto = json_encode((!empty($d['sin_commits']) ? [] : ['commits' => $nC, 'commits_por_proyecto' => $d['commits_proyecto']]) + [
             'semana' => $sem['texto'],
             'tareas_cerradas' => array_column(array_slice($d['hechas'], 0, 12), 'actividad'), 'requerimientos_atendidos' => $nR,
+            'actividades_complementarias' => array_column(array_slice($d['complementarias'] ?? [], 0, 8), 'actividad'),
             'reuniones' => ['agendadas' => count($reu), 'ingreso' => $asis], 'en_curso' => array_column(array_slice($d['curso'], 0, 6), 'titulo'),
         ], JSON_UNESCAPED_UNICODE);
         try {
@@ -417,9 +446,9 @@ final class InformeSemanal
             'codigo' => 'IS-' . str_replace('-W', '-S', $sem['clave']) . '-' . (int)$m['id'],
             'para' => $ultimo ? ['nombre' => Firmas::nombre($ultimo['uid']), 'cargo' => $ultimo['cargo']] : [],
             'kpi' => (!empty($d['sin_commits']) ? [] : ['commits' => $nC, 'proyectos' => count($d['commits_proyecto'])]) + ['tareas' => (int)$d['n_tareas'], 'curso' => count($d['curso']),
-                      'reqs' => (int)$d['n_reqs'], 'reu_conv' => count($d['reuniones']), 'reu_asis' => count(array_filter($d['reuniones'], fn($r) => $r['asistio']))],
+                      'reqs' => (int)$d['n_reqs'], 'compl' => count($d['complementarias'] ?? []), 'reu_conv' => count($d['reuniones']), 'reu_asis' => count(array_filter($d['reuniones'], fn($r) => $r['asistio']))],
             'sin_commits' => !empty($d['sin_commits']),
-            'resumen' => $red['resumen'], 'actividades' => $d['hechas'], 'extra' => [], 'pendientes' => $red['pendientes'],
+            'resumen' => $red['resumen'], 'actividades' => $d['hechas'], 'complementarias' => $d['complementarias'] ?? [], 'extra' => [], 'pendientes' => $red['pendientes'],
             'commits_proyecto' => $d['commits_proyecto'], 'commits' => $d['commits'], 'commits_nota' => $d['commits_nota'],
             'reqs' => $d['reqs'], 'reuniones' => $d['reuniones'],
             'observaciones' => $red['observaciones'], 'ia' => $red['ia'],
@@ -443,7 +472,8 @@ final class InformeSemanal
         if (class_exists('Mailer')) {
             Mailer::avisoFirma($m, 'Tu informe semanal: ' . $sem['corto'], 'Tu informe semanal está listo',
                 'armamos tu informe de actividades de la semana ' . e($sem['texto']) . ' con lo que registraste en el Hub. Revísalo, corrige lo que haga falta y fírmalo.',
-                ['Documento' => 'Informe semanal de actividades', 'Semana' => $sem['texto'], 'Commits' => (string)$nC, 'Tareas cerradas' => (string)$d['n_tareas'], 'Lo firman después' => implode(' y ', $revs)],
+                ['Documento' => 'Informe semanal de actividades', 'Semana' => $sem['texto'], 'Commits' => (string)$nC, 'Tareas cerradas' => (string)$d['n_tareas']]
+                + (($nCompl = count($d['complementarias'] ?? [])) ? ['Actividades complementarias' => (string)$nCompl] : []) + ['Lo firman después' => implode(' y ', $revs)],
                 '', $url, '#2B76F7', 'Revisar y firmar');
         }
         return $doc;
@@ -453,6 +483,9 @@ final class InformeSemanal
      * Guarda lo que la persona corrigió (resumen, otras actividades, pendientes,
      * justificaciones del catálogo y observaciones) y vuelve a armar el PDF. Si ya había firmas, el flujo empieza de nuevo.
      */
+    /** Las líneas de «Otras actividades» que editarContenido dejó fuera, para el aviso. */
+    public static string $quitadas = '';
+
     public static function editarContenido(array $doc, array $yo, array $post): true|string
     {
         if (($doc['tipo'] ?? '') !== 'informe') return 'Este documento no es un informe semanal.';
@@ -461,6 +494,25 @@ final class InformeSemanal
         $c = (array)($doc['contenido'] ?? []);
         $c['resumen'] = mb_substr(trim((string)($post['resumen'] ?? '')), 0, 4000);
         $c['extra'] = array_slice($lineas((string)($post['extra'] ?? '')), 0, 30);
+        // Lo que se escribe a mano también tiene que ser trabajo: «tomé café» no va al
+        // informe. Esa línea se quita y lo demás se guarda (el aviso dice cuál y por qué).
+        self::$quitadas = '';
+        if (self::conActividades()) {
+            $fuera = [];
+            $c['extra'] = array_values(array_filter($c['extra'], function ($lin) use (&$fuera) {
+                $err = Actividades::revisarLinea($lin);
+                if ($err) $fuera[] = '«' . mb_strimwidth($lin, 0, 50, '…') . '»';
+                return $err === null;
+            }));
+            if ($fuera) self::$quitadas = 'No se incluyó ' . implode(', ', $fuera) . ' en «Otras actividades»: cada línea debe decir qué trabajo hiciste y sobre qué (lo personal no cuenta).';
+        }
+        // Las tareas propias y participaciones de la semana, como están ahora (las validaron después de armarlo)
+        $compl = self::complementariasDe((int)($doc['persona'] ?? 0), (string)($doc['semana'] ?? ''));
+        if ($compl !== null) {
+            $c['complementarias'] = $compl;
+            $c['kpi'] = (array)($c['kpi'] ?? []);
+            $c['kpi']['compl'] = count($compl);
+        }
         $c['pendientes'] = array_slice($lineas((string)($post['pendientes'] ?? '')), 0, 20);
         $c['observaciones'] = mb_substr(trim((string)($post['observaciones'] ?? '')), 0, 3000);
         // Justificaciones del catálogo (las que ya tenía se respetan aunque el catálogo haya cambiado)
