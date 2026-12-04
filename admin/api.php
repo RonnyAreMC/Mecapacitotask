@@ -17,7 +17,12 @@
  *   POST ?r=commit   {"id":N, "sha":"…", "mensaje":"…", "url":"…", "repo":"…", "fecha":"AAAA-MM-DD", "estado":"…"}
  *   POST ?r=commits  {"commits":[{"id":N, "sha":"…", "mensaje":"…", "url":"…", "repo":"…", "fecha":"…"}, …]}
  *                    varios de una vez (hasta 300), SIN mover las tareas: para asociar lo de meses atrás
- *   POST ?r=tareas   {"tareas":[…], "validar":true}   el mismo JSON de Planificar
+ *   POST ?r=tareas   {"tareas":[…], "validar":true}   el mismo JSON de Planificar (administrador o Scrum Master)
+ *   POST ?r=propia   {"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer|hecha", "fecha":"AAAA-MM-DD"}
+ *                    o {"tareas":[…]} (hasta 20): tareas propias, para cualquiera del equipo. Quedan asignadas
+ *                    a quien las crea, pasan el filtro de relevancia y las valida el PO o el SM (Mis actividades)
+ *   POST ?r=req_propio {"titulo":"…", "solicitante":"quién lo pidió", "tipo":"…", "detalle":"…", "cuando":"…", "fecha":"…"}
+ *                    un requerimiento suelto propio; lo valida el administrador
  *
  *   Requerimientos sueltos (sin commits: muchos son de repos que el panel no lee):
  *   GET  ?r=requerimientos[&estado=abiertos|cerrados|todos][&q=…][&todos=1]
@@ -30,7 +35,8 @@ require_once __DIR__ . '/lib/core/bootstrap.php';
 require_once __DIR__ . '/lib/core/ApiToken.php';
 if (is_file(__DIR__ . '/lib/releases/Releases.php')) require_once __DIR__ . '/lib/releases/Releases.php';
 // Requerimientos sueltos: el aviso de terminado (el mismo del panel) y quién da seguimiento
-foreach (['notifications/Notificaciones', 'requirements/ReqSeguimiento', 'requirements/req_avisos'] as $modApi) {
+// Tareas y requerimientos propios: las mismas reglas de «Mis actividades»
+foreach (['notifications/Notificaciones', 'requirements/ReqSeguimiento', 'requirements/req_avisos', 'tasks/Actividades'] as $modApi) {
     if (is_file(__DIR__ . '/lib/' . $modApi . '.php')) require_once __DIR__ . '/lib/' . $modApi . '.php';
 }
 
@@ -188,6 +194,20 @@ $reqVisible = function (int $id) use ($reqRepo, $yoId): array {
     return $r;
 };
 
+/* ---------- Tareas y requerimientos propios (las reglas viven en Actividades) ---------- */
+// Lo que llega de un asistente: «Desarrollo», «desarrollo» o «Corrección de errores» → la clave
+$tipoAct = function ($v): string {
+    $n = ImportadorTareas::norm((string)$v);
+    foreach (class_exists('Actividades') ? Actividades::TIPOS : [] as $k => $d) if ($n === ImportadorTareas::norm($k) || $n === ImportadorTareas::norm((string)$d[0])) return $k;
+    return '';
+};
+// Por defecto se anota algo por hacer; «hecha» (o «hecho») si ya se hizo
+$cuandoAct = fn($v): string => in_array(ImportadorTareas::norm((string)$v), ['hecha', 'hecho'], true) ? 'hecha' : 'por_hacer';
+$exigirActividades = function (): void {
+    if (!class_exists('Actividades')) apiError('Las tareas propias no están en este panel (falta lib/tasks/Actividades.php).', 404);
+    if (Auth::esSupervisor()) apiError('El perfil de supervisor no registra actividades.', 403);
+};
+
 /* ---------- Rutas ---------- */
 switch ($ruta) {
     case 'yo':
@@ -196,12 +216,22 @@ switch ($ruta) {
             'yo' => ['id' => $yoId, 'nombre' => (string)$yo['nombre'], 'email' => (string)($yo['email'] ?? ''), 'perfiles' => MiembroRepo::accesosDe($yo)],
             'proyectos' => array_values(array_map(fn($p) => ['id' => (int)$p['id'], 'nombre' => (string)$p['nombre']], soloProyectosVisibles(array_values($proyMapa)))),
             'estados' => array_map(fn($k) => ['clave' => (string)$k, 'nombre' => $etiqueta((string)$k)], array_keys($estados)),
+            // Qué puede crear: tareas propias en estos proyectos (?r=propia) y, si gestiona, con el JSON de Planificar (?r=tareas)
+            'crear' => [
+                'con_planificar'    => Auth::esGestor(),
+                'proyectos_propias' => class_exists('Actividades')
+                    ? array_map(fn($id, $n) => ['id' => (int)$id, 'nombre' => $n], array_keys($pp = Actividades::proyectosPara($yoId)), $pp) : [],
+                'tipos'             => class_exists('Actividades')
+                    ? array_map(fn($k, $v) => ['clave' => (string)$k, 'nombre' => (string)$v[0]], array_keys(Actividades::TIPOS), Actividades::TIPOS) : [],
+            ],
         ]);
 
     case 'tareas':
         if ($metodo === 'POST') {
             // Crear tareas con el JSON de Planificar (lo mismo que Planificar → Importar)
-            if (!Auth::esGestor()) apiError('Crear tareas es de un administrador o del Scrum Master del proyecto (como en Planificar).', 403);
+            if (!Auth::esGestor()) apiError('Con el JSON de Planificar crean tareas el administrador y el Scrum Master. Tú creas las tuyas con POST ?r=propia '
+                . '{"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer", "fecha":"AAAA-MM-DD"}: quedan asignadas a ti '
+                . 'y las valida el PO o el SM. Los proyectos y los tipos están en ?r=yo (crear).', 403);
             $imp = new ImportadorTareas(new ProyectoRepo(), new MiembroRepo(), $tareasRepo);
             $imp->origen = 'api';
             $soloValidar = !empty($entrada['validar']);
@@ -376,12 +406,68 @@ switch ($ruta) {
         apiFin(['ok' => true, 'mensaje' => 'El requerimiento #' . (int)$r['id'] . ' quedó terminado.' . $avisoR,
                 'requerimiento' => $reqApi($reqRepo->buscar((int)$r['id']) ?? $rAct, true)]);
 
+    case 'propia':
+        // Tareas propias, como «Registrar actividad → Tarea propia» del panel: cualquiera del equipo, en un
+        // proyecto donde participa, asignada a sí mismo. Pasa el filtro de relevancia («tomé café» no cuenta)
+        // y la valida el PO o el SM antes de contar en su informe semanal (si la crea quien gestiona, ya va validada).
+        $exigir('POST');
+        $exigirActividades();
+        $lote = is_array($entrada['tareas'] ?? null);
+        $filas = $lote ? array_values($entrada['tareas']) : [$entrada];
+        if (!$filas || ($lote && !$entrada['tareas'])) apiError('Manda {"proyecto_id":N, "titulo":"…", "tipo":"…", "detalle":"…", "cuando":"por_hacer", "fecha":"AAAA-MM-DD"} o {"tareas":[…]}.');
+        if (count($filas) > 20) apiError('Como máximo 20 tareas por llamada; manda el resto en otra.');
+        $misProy = Actividades::proyectosPara($yoId);
+        $res = [];
+        foreach ($filas as $i => $f) {
+            if (!is_array($f)) { $res[] = ['i' => $i, 'ok' => false, 'error' => 'Cada tarea va como un objeto.']; continue; }
+            // El proyecto por id o por nombre
+            $pid = (int)($f['proyecto_id'] ?? (is_numeric($f['proyecto'] ?? null) ? $f['proyecto'] : 0));
+            if (!$pid && is_string($f['proyecto'] ?? null)) {
+                foreach ($misProy as $idP => $nomP) if (ImportadorTareas::norm($nomP) === ImportadorTareas::norm($f['proyecto'])) $pid = (int)$idP;
+            }
+            $t = Actividades::crearPropia($yo, [
+                'proyecto_id' => $pid, 'titulo' => (string)($f['titulo'] ?? ''), 'tipo' => $tipoAct($f['tipo'] ?? ''),
+                'detalle' => (string)($f['detalle'] ?? $f['descripcion'] ?? ''), 'cuando' => $cuandoAct($f['cuando'] ?? ''), 'fecha' => (string)($f['fecha'] ?? ''),
+            ]);
+            if (is_string($t)) { $res[] = ['i' => $i, 'ok' => false, 'titulo' => (string)($f['titulo'] ?? ''), 'error' => $t]; continue; }
+            // Para saber después que llegó por el asistente (en el tablero dice «tarea propia, desde Claude Code»)
+            (new JsonStore('tareas'))->update((int)$t['id'], ['actividad' => ['via' => 'api'] + (array)($t['actividad'] ?? [])]);
+            $valida = (string)($t['actividad']['validacion'] ?? 'pendiente');
+            $res[] = ['i' => $i, 'ok' => true, 'validacion' => $valida, 'tarea' => $tareaApi($tareasRepo->buscar((int)$t['id']) ?? $t),
+                'mensaje' => 'Tarea #' . (int)$t['id'] . ' creada y asignada a ti.' . ($valida === 'pendiente' ? ' El PO o el SM la valida para tu informe semanal.' : '')];
+        }
+        $okN = count(array_filter($res, fn($x) => $x['ok']));
+        if (!$lote) {
+            $x = $res[0];
+            if (!$x['ok']) apiError($x['error'], 422);
+            unset($x['i']);
+            apiFin(['ok' => true] + $x);
+        }
+        apiFin(['ok' => $okN === count($res), 'creadas' => $okN, 'con_error' => count($res) - $okN, 'resultados' => $res], $okN ? 200 : 422);
+
+    case 'req_propio':
+        // Un requerimiento suelto que la persona atendió o va a atender (lo que le pidieron fuera de un proyecto).
+        // Queda asignado a ella; lo valida el administrador, como en «Registrar actividad → Requerimiento propio».
+        $exigir('POST');
+        $exigirActividades();
+        $r = Actividades::crearReqPropio($yo, [
+            'titulo' => (string)($entrada['titulo'] ?? ''), 'solicitante' => (string)($entrada['solicitante'] ?? ''), 'tipo' => $tipoAct($entrada['tipo'] ?? ''),
+            'detalle' => (string)($entrada['detalle'] ?? $entrada['descripcion'] ?? ''), 'cuando' => $cuandoAct($entrada['cuando'] ?? ''), 'fecha' => (string)($entrada['fecha'] ?? ''),
+        ]);
+        if (is_string($r)) apiError($r, 422);
+        $valida = (string)($r['actividad']['validacion'] ?? 'pendiente');
+        apiFin(['ok' => true, 'validacion' => $valida,
+            'mensaje' => 'Requerimiento #' . (int)$r['id'] . ' creado y asignado a ti.' . ($valida === 'pendiente' ? ' El administrador lo valida para tu informe semanal.' : ''),
+            'requerimiento' => $reqApi($r, true)]);
+
     default:
         apiFin(['ok' => false, 'error' => 'Ruta desconocida.', 'rutas' => [
             'GET ?r=yo', 'GET ?r=tareas[&todas=1][&proyecto=ID][&estado=…][&q=…][&terminadas=1]', 'GET ?r=tarea&id=N',
             'GET ?r=items[&equipo=…][&release=…]', 'POST ?r=estado {id, estado}', 'POST ?r=commit {id, sha, mensaje, url, repo, rama, fecha, estado}',
             'POST ?r=commits {commits:[{id, sha, mensaje, url, repo, fecha}, …]} (sin mover las tareas)', 'GET ?r=tareas&terminadas=1&desde=AAAA-MM-DD',
-            'POST ?r=tareas {tareas:[…], validar}',
+            'POST ?r=tareas {tareas:[…], validar} (administrador o Scrum Master)',
+            'POST ?r=propia {proyecto_id, titulo, tipo, detalle, cuando: por_hacer|hecha, fecha} o {tareas:[…]}',
+            'POST ?r=req_propio {titulo, solicitante, tipo, detalle, cuando: por_hacer|hecha, fecha}',
             'GET ?r=requerimientos[&estado=abiertos|cerrados|todos][&q=…][&todos=1]', 'GET ?r=requerimiento&id=N', 'POST ?r=req_terminar {id, nota}',
         ]], 404);
 }

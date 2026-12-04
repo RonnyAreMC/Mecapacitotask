@@ -1766,7 +1766,8 @@ class TareaRepo
         $conHora = strlen(trim((string)($t['creado'] ?? ''))) > 10;
         return [
             'miembro' => $m,
-            'origen'  => self::ORIGENES[(string)($t['origen'] ?? '')] ?? '',
+            'origen'  => (self::ORIGENES[(string)($t['origen'] ?? '')] ?? '')
+                . (($t['origen'] ?? '') === 'propia' && ($t['actividad']['via'] ?? '') === 'api' ? ', desde Claude Code' : ''),
             'largo'   => $ts ? self::cuandoLargo($ts, $conHora) : '',
             'corto'   => $ts ? self::cuandoCorto($ts, $conHora) : '',
         ];
