@@ -82,6 +82,7 @@ dialog.ds-modal.ac-dlg--sm { width: min(420px, calc(100vw - 16px)); }
 .ac-fecha .md-trigger { min-height: var(--control-h); font-variant-numeric: tabular-nums; }
 .ac-dlg .mc-tabs, .ac-card .mc-tabs { margin-bottom: 0; }   /* el DS separa las pestañas de su contenido; aquí van solas */
 .ac-no__que { margin: 0; color: var(--ink); font-weight: 600; }
+.ac-opc { color: var(--ink-muted); font-weight: 400; }
 
 /* Buscador y resultados */
 .ac-buscar { position: relative; }

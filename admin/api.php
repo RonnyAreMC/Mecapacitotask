@@ -20,9 +20,9 @@
  *   POST ?r=tareas   {"tareas":[…], "validar":true}   el mismo JSON de Planificar (administrador o Scrum Master)
  *   POST ?r=propia   {"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer|hecha", "fecha":"AAAA-MM-DD"}
  *                    o {"tareas":[…]} (hasta 20): tareas propias, para cualquiera del equipo. Quedan asignadas
- *                    a quien las crea, pasan el filtro de relevancia y las valida el PO o el SM (Mis actividades)
- *   POST ?r=req_propio {"titulo":"…", "solicitante":"quién lo pidió", "tipo":"…", "detalle":"…", "cuando":"…", "fecha":"…"}
- *                    un requerimiento suelto propio; lo valida el administrador
+ *                    a quien las crea y pasan el filtro de relevancia; van directo, nadie las valida (Mis actividades)
+ *   POST ?r=req_propio {"titulo":"…", "solicitante":"quién lo pidió (opcional)", "tipo":"…", "detalle":"…", "cuando":"…", "fecha":"…"}
+ *                    un requerimiento suelto propio, también directo; sin solicitante queda como iniciativa propia
  *
  *   Requerimientos sueltos (sin commits: muchos son de repos que el panel no lee):
  *   GET  ?r=requerimientos[&estado=abiertos|cerrados|todos][&q=…][&todos=1]
@@ -230,8 +230,8 @@ switch ($ruta) {
         if ($metodo === 'POST') {
             // Crear tareas con el JSON de Planificar (lo mismo que Planificar → Importar)
             if (!Auth::esGestor()) apiError('Con el JSON de Planificar crean tareas el administrador y el Scrum Master. Tú creas las tuyas con POST ?r=propia '
-                . '{"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer", "fecha":"AAAA-MM-DD"}: quedan asignadas a ti '
-                . 'y las valida el PO o el SM. Los proyectos y los tipos están en ?r=yo (crear).', 403);
+                . '{"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer", "fecha":"AAAA-MM-DD"}: quedan asignadas a ti, '
+                . 'directo. Los proyectos y los tipos están en ?r=yo (crear).', 403);
             $imp = new ImportadorTareas(new ProyectoRepo(), new MiembroRepo(), $tareasRepo);
             $imp->origen = 'api';
             $soloValidar = !empty($entrada['validar']);
@@ -409,7 +409,7 @@ switch ($ruta) {
     case 'propia':
         // Tareas propias, como «Registrar actividad → Tarea propia» del panel: cualquiera del equipo, en un
         // proyecto donde participa, asignada a sí mismo. Pasa el filtro de relevancia («tomé café» no cuenta)
-        // y la valida el PO o el SM antes de contar en su informe semanal (si la crea quien gestiona, ya va validada).
+        // y va directo a su informe semanal: lo que hace y nadie le pidió, sin validación de nadie.
         $exigir('POST');
         $exigirActividades();
         $lote = is_array($entrada['tareas'] ?? null);
@@ -432,9 +432,8 @@ switch ($ruta) {
             if (is_string($t)) { $res[] = ['i' => $i, 'ok' => false, 'titulo' => (string)($f['titulo'] ?? ''), 'error' => $t]; continue; }
             // Para saber después que llegó por el asistente (en el tablero dice «tarea propia, desde Claude Code»)
             (new JsonStore('tareas'))->update((int)$t['id'], ['actividad' => ['via' => 'api'] + (array)($t['actividad'] ?? [])]);
-            $valida = (string)($t['actividad']['validacion'] ?? 'pendiente');
-            $res[] = ['i' => $i, 'ok' => true, 'validacion' => $valida, 'tarea' => $tareaApi($tareasRepo->buscar((int)$t['id']) ?? $t),
-                'mensaje' => 'Tarea #' . (int)$t['id'] . ' creada y asignada a ti.' . ($valida === 'pendiente' ? ' El PO o el SM la valida para tu informe semanal.' : '')];
+            $res[] = ['i' => $i, 'ok' => true, 'tarea' => $tareaApi($tareasRepo->buscar((int)$t['id']) ?? $t),
+                'mensaje' => 'Tarea #' . (int)$t['id'] . ' creada y asignada a ti. Ya está en el tablero y va a tu informe semanal.'];
         }
         $okN = count(array_filter($res, fn($x) => $x['ok']));
         if (!$lote) {
@@ -447,7 +446,7 @@ switch ($ruta) {
 
     case 'req_propio':
         // Un requerimiento suelto que la persona atendió o va a atender (lo que le pidieron fuera de un proyecto).
-        // Queda asignado a ella; lo valida el administrador, como en «Registrar actividad → Requerimiento propio».
+        // Queda asignado a ella, directo, como en «Registrar actividad → Requerimiento propio». Sin solicitante: iniciativa propia.
         $exigir('POST');
         $exigirActividades();
         $r = Actividades::crearReqPropio($yo, [
@@ -455,9 +454,8 @@ switch ($ruta) {
             'detalle' => (string)($entrada['detalle'] ?? $entrada['descripcion'] ?? ''), 'cuando' => $cuandoAct($entrada['cuando'] ?? ''), 'fecha' => (string)($entrada['fecha'] ?? ''),
         ]);
         if (is_string($r)) apiError($r, 422);
-        $valida = (string)($r['actividad']['validacion'] ?? 'pendiente');
-        apiFin(['ok' => true, 'validacion' => $valida,
-            'mensaje' => 'Requerimiento #' . (int)$r['id'] . ' creado y asignado a ti.' . ($valida === 'pendiente' ? ' El administrador lo valida para tu informe semanal.' : ''),
+        apiFin(['ok' => true,
+            'mensaje' => 'Requerimiento #' . (int)$r['id'] . ' creado y asignado a ti. Va a tu informe semanal.',
             'requerimiento' => $reqApi($r, true)]);
 
     default:
@@ -467,7 +465,7 @@ switch ($ruta) {
             'POST ?r=commits {commits:[{id, sha, mensaje, url, repo, fecha}, …]} (sin mover las tareas)', 'GET ?r=tareas&terminadas=1&desde=AAAA-MM-DD',
             'POST ?r=tareas {tareas:[…], validar} (administrador o Scrum Master)',
             'POST ?r=propia {proyecto_id, titulo, tipo, detalle, cuando: por_hacer|hecha, fecha} o {tareas:[…]}',
-            'POST ?r=req_propio {titulo, solicitante, tipo, detalle, cuando: por_hacer|hecha, fecha}',
+            'POST ?r=req_propio {titulo, solicitante (opcional), tipo, detalle, cuando: por_hacer|hecha, fecha}',
             'GET ?r=requerimientos[&estado=abiertos|cerrados|todos][&q=…][&todos=1]', 'GET ?r=requerimiento&id=N', 'POST ?r=req_terminar {id, nota}',
         ]], 404);
 }

@@ -3047,22 +3047,43 @@ switch ($accion) {
         $colTc = $miembros->buscar((int)($_POST['colaborador'] ?? 0));
         if (!$colTc) $finTc(false, 'Elige a la persona.');
         $pTc = $proyectos->buscar((int)$tCol['proyecto_id']) ?? [];
-        // Solo gente del proyecto (si el proyecto no tiene lista, cualquiera del equipo)
-        $genteTc = ProyectoRepo::miembrosDe($pTc);
-        if ($genteTc !== null && !in_array((int)$colTc['id'], array_merge($genteTc, [(int)($pTc['scrum'] ?? 0), ProyectoRepo::smRelevoDe($pTc)]), true)) {
-            $finTc(false, $colTc['nombre'] . ' no está en este proyecto.');
+        // La gente de un proyecto: su lista (si no tiene, cualquiera del equipo) más su Scrum Master
+        $genteDe = fn(array $p) => ($l = ProyectoRepo::miembrosDe($p)) === null ? null : array_merge($l, [(int)($p['scrum'] ?? 0), ProyectoRepo::smRelevoDe($p)]);
+        // Ayuda de otro equipo (p. ej. Coddy en Delta pide ayuda a Vanessa, de Beta): la persona tiene que estar
+        // en ese proyecto, y la tarea sale también en su tablero (sigue siendo de este proyecto)
+        $eqTc = (int)($_POST['equipo'] ?? 0);
+        $pEqTc = $eqTc > 0 && $eqTc !== (int)$tCol['proyecto_id'] ? $proyectos->buscar($eqTc) : null;
+        if ($eqTc > 0 && $eqTc !== (int)$tCol['proyecto_id']) {
+            if (!$pEqTc || ($pEqTc['estado'] ?? 'activo') === 'completado') $finTc(false, 'Ese equipo ya no está activo.');
+            $genteEq = $genteDe($pEqTc);
+            if ($genteEq === null || !in_array((int)$colTc['id'], $genteEq, true)) $finTc(false, $colTc['nombre'] . ' no está en ' . $pEqTc['nombre'] . '.');
+        } else {
+            // Solo gente del proyecto (si el proyecto no tiene lista, cualquiera del equipo)
+            $genteTc = $genteDe($pTc);
+            if ($genteTc !== null && !in_array((int)$colTc['id'], $genteTc, true)) {
+                $finTc(false, $colTc['nombre'] . ' no está en este proyecto. Para pedir ayuda a otro equipo, elige primero su equipo.');
+            }
         }
         if (TareaRepo::tieneAsignado($tCol, (int)$colTc['id'])) $finTc(false, $colTc['nombre'] . ' ya está en esta tarea.');
         $notaTc = mb_substr(trim((string)($_POST['nota'] ?? '')), 0, 500);
-        $tareas->agregarColaborador((int)$tCol['id'], (int)$colTc['id'], $yoTc, $notaTc);
+        $tareas->agregarColaborador((int)$tCol['id'], (int)$colTc['id'], $yoTc, $notaTc, $pEqTc ? (int)$pEqTc['id'] : 0);
         $tNuevaTc = $tareas->buscar((int)$tCol['id']) ?? $tCol;
         $yoNomTc = (string)(Auth::usuario()['nombre'] ?? 'Alguien');
         // A quien se suma le llega como cualquier tarea asignada, y en la campana con quién y para qué
         avisoPanel([(int)$colTc['id']], 'tarea', 'Te sumaron a una tarea', '#' . (int)$tCol['id'] . ' «' . $tCol['titulo'] . '» · te sumó ' . $yoNomTc
-            . ($notaTc !== '' ? ': ' . mb_substr($notaTc, 0, 140) : ''), $volverTc);
+            . ($pEqTc ? ' (' . ($pTc['nombre'] ?? 'otro proyecto') . ')' : '') . ($notaTc !== '' ? ': ' . mb_substr($notaTc, 0, 140) : ''), $volverTc);
+        // A quien lleva el otro equipo (PO, SM y sus relevos), para que sepa que su gente ayuda afuera
+        if ($pEqTc) {
+            $llevanEq = array_values(array_diff(array_unique(array_filter([ProyectoRepo::poDe($pEqTc), ProyectoRepo::scrumDe($pEqTc),
+                ProyectoRepo::smRelevoDe($pEqTc), (int)($pEqTc['po_relevo'] ?? 0)])), [(int)$colTc['id'], $yoTc]));
+            if ($llevanEq) avisoPanel($llevanEq, 'tarea', 'Tu equipo ayuda a ' . ($pTc['nombre'] ?? 'otro proyecto'),
+                $yoNomTc . ' sumó a ' . $colTc['nombre'] . ' en #' . (int)$tCol['id'] . ' «' . $tCol['titulo'] . '». La tarea sale también en el tablero de ' . $pEqTc['nombre'] . '.',
+                'proyecto.php?id=' . (int)$pEqTc['id'] . '&tarea=' . (int)$tCol['id']);
+        }
         $correoTc = $pTc && Mailer::notificarAsignacion($tNuevaTc, $colTc, $pTc) === true;
         $nombresTc = fn(array $ids) => array_values(array_filter(array_map(fn($i) => (string)($miembros->buscar((int)$i)['nombre'] ?? ''), $ids)));
-        $finTc(true, $colTc['nombre'] . ' ya está contigo en la tarea #' . (int)$tCol['id'] . '.' . ($correoTc ? ' Le avisamos por correo.' : ''), [
+        $finTc(true, $colTc['nombre'] . ' ya está contigo en la tarea #' . (int)$tCol['id'] . '.' . ($pEqTc ? ' La tarea sale también en el tablero de ' . $pEqTc['nombre'] . '.' : '')
+            . ($correoTc ? ' Le avisamos por correo.' : ''), [
             'asignados'     => $nombresTc(TareaRepo::asignadosDe($tNuevaTc)),
             'asignados_ids' => TareaRepo::asignadosDe($tNuevaTc),
             'colaboradores' => array_keys(TareaRepo::colaboradoresDe($tNuevaTc)),

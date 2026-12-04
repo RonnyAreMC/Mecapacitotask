@@ -343,7 +343,7 @@ class UI
         $nAct = Actividades::cuantasPara((int)(Auth::usuario()['id'] ?? 0));
     }
     $itMio = (is_file(__DIR__ . '/../../actividades.php') && !Auth::esSupervisor() ? $navLink('actividades.php', 'actividades', UI::icono('ds-estado-check-cuadro'), 'Mis actividades',
-            $nAct ? 'Mis actividades: ' . $nAct . ' por validar' : 'Tareas propias y participaciones: van a tu informe semanal', $badge($nAct, $nAct . ' por validar')) : '')
+            $nAct ? 'Mis actividades: ' . $nAct . ' por confirmar' : 'Tareas propias y participaciones: van a tu informe semanal', $badge($nAct, $nAct . ' por confirmar')) : '')
         . (is_file(__DIR__ . '/../../notas.php') ? $navLink('notas.php', 'mis-notas', UI::icono(UI::hayIcono('ds-notas') ? 'ds-notas' : 'StickyNote'), 'Mis notas', 'Mis notas: solo tú las ves') : '')
         . (is_file(__DIR__ . '/../../calendario.php') ? $navLink('calendario.php', 'calendario', UI::icono('ds-agenda'), 'Calendario', 'Los feriados nacionales: esos días no se cuentan') : '')
         . ($paginaVideos !== '' && !Auth::esSupervisor() ? $navLink($paginaVideos, 'videos', UI::icono('MonitorPlay'), 'Videos', 'Las reuniones grabadas, como en YouTube') : '')

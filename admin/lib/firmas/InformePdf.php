@@ -153,7 +153,7 @@ final class InformePdf
         foreach ((array)($c['extra'] ?? []) as $e) if (trim((string)$e) !== '') $compl[] = ['actividad' => trim((string)$e), 'contexto' => 'Declarada en el informe', 'fecha' => '', 'estado' => 'Declarada'];
         if ($compl) {
             $this->titulo('Actividades complementarias');
-            $this->parrafo('Trabajo fuera de las tareas asignadas, con su validación: las tareas propias, el PO o el SM del proyecto; los requerimientos propios, un administrador; las participaciones, quien tiene la actividad.', self::GRIS, 8.5);
+            $this->parrafo('Trabajo fuera de las tareas asignadas: las tareas y los requerimientos propios (lo que la persona hizo sin que se lo pidieran) y las participaciones en actividades de otros, confirmadas por quien las tiene.', self::GRIS, 8.5);
             $this->tabla([['N.º', 0.05], ['Actividad', 0.39], ['Contexto', 0.27], ['Fecha', 0.13], ['Estado', 0.16, 'der']],
                 array_map(fn($i, $a) => [(string)($i + 1), (string)$a['actividad'], (string)($a['contexto'] ?? ''), (string)($a['fecha'] ?? ''), (string)($a['estado'] ?? '')], array_keys($compl), $compl), 9,
                 fn($fila) => in_array($fila[4], ['Validada', 'Confirmada'], true) ? self::VERDE : self::GRIS);

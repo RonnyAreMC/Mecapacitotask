@@ -6884,7 +6884,10 @@ html.sb-collapsed .nav-badge { display: none; }
 .dt-colab-caja { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: var(--n-bg); box-shadow: var(--sh-mini); }
 .dt-colab-caja .campo { margin: 0; }
 .dt-colab-pie { display: flex; justify-content: flex-end; gap: 8px; }
-.dt-colab-btn[hidden], .dt-colab-caja[hidden], .dt-fila-colab[hidden] { display: none; }
+.dt-colab-btn[hidden], .dt-colab-caja[hidden], .dt-fila-colab[hidden], .dt-colab-caja .campo[hidden], .dt-colab-otro[hidden] { display: none; }
+/* Pedir ayuda a otro equipo: antes de sumar, dónde va a salir la tarea */
+.dt-colab-otro { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: .8rem; line-height: 1.4; color: var(--c-text-soft); }
+.dt-colab-otro i { margin-top: 3px; color: var(--c-secondary); }
 .dt-colabora { display: inline-block; margin-left: 2px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px;
   background: rgba(41, 112, 235, .1); color: var(--primary, #2970EB); font-size: .7rem; font-weight: 700; }
 /* Señal de que las tarjetas son clicables */
@@ -8601,6 +8604,7 @@ html.sb-collapsed .nav-vivo { display: block; position: absolute; top: 6px; righ
 }
 .kb-carga .ico { width: 1.05em; height: 1.05em; }
 .kb-card .kb-carga { position: absolute; top: 8px; right: 30px; }
+.kb-card:has(> .kb-carga) > b { padding-right: 78px; }   /* el título no pasa por debajo del aviso de carga */
 /* El mismo aviso, desplegado dentro del detalle de la tarea. */
 .dt-carga {
   margin: 10px 0 0; padding: 11px 14px;
@@ -8969,6 +8973,18 @@ html.dark .obs-destino { background: color-mix(in srgb, var(--btn-azul) 20%, tra
   background: color-mix(in srgb, var(--c-text) 7%, transparent);
 }
 .kb-dia-fin { color: var(--c-verde-esmeralda); background: color-mix(in srgb, var(--c-verde-esmeralda) 14%, transparent); }
+
+/* Tarea de otro proyecto que sale en este tablero porque alguien del equipo ayuda en ella */
+.kb-de-otro, .celda-tarea small.kb-de-otro {
+  display: inline-flex; align-items: center; gap: 4px;
+  width: fit-content; max-width: 100%; min-width: 0; margin-top: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: .68rem; font-weight: 700; line-height: 1.4;
+  color: var(--c-secondary);
+  background: color-mix(in srgb, var(--c-secondary) 12%, transparent);
+}
+.kb-de-otro .truncate { min-width: 0; }
+.pm-tarea__meta .kb-de-otro { margin-top: 0; }
 
 @media (max-width: 720px) {
   .dia-filtros { margin-left: 0; width: 100%; }

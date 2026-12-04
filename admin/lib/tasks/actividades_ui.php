@@ -46,7 +46,7 @@ class ActividadesUI
 <dialog class="ds-modal ac-dlg" id="dlg-act-propia" aria-labelledby="dlg-act-propia-t">
   <form method="post" action="actions.php" class="ds" data-act-form novalidate>
     <input type="hidden" name="accion" value="act_propia"><input type="hidden" name="volver" value="<?= e($volver) ?>">
-    <?= self::cabeza('dlg-act-propia', 'mas', 'azul', 'Tarea propia', 'Queda en el tablero del proyecto y, si se valida, en tu informe semanal.') ?>
+    <?= self::cabeza('dlg-act-propia', 'mas', 'azul', 'Tarea propia', 'Lo que haces y nadie te pidió. Queda en el tablero del proyecto y en tu informe semanal.') ?>
     <div class="ds-modal__body">
       <?= self::error() ?>
       <?php if ($pidFijo > 0): ?>
@@ -95,14 +95,14 @@ class ActividadesUI
 <dialog class="ds-modal ac-dlg" id="dlg-act-req" aria-labelledby="dlg-act-req-t">
   <form method="post" action="actions.php" class="ds" data-act-form novalidate>
     <input type="hidden" name="accion" value="act_req"><input type="hidden" name="volver" value="<?= e($volver) ?>">
-    <?= self::cabeza('dlg-act-req', 'requerimiento', 'naranja', 'Requerimiento propio', 'Algo que te pidieron directo. Queda en Requerimientos a tu nombre y lo valida un administrador.') ?>
+    <?= self::cabeza('dlg-act-req', 'requerimiento', 'naranja', 'Requerimiento propio', 'Algo que te pidieron directo o que salió de ti. Queda en Requerimientos a tu nombre y en tu informe semanal.') ?>
     <div class="ds-modal__body">
       <?= self::error() ?>
       <div class="mc-field"><label class="mc-field__label" for="ac-q-titulo">Qué atendiste</label>
         <div class="mc-input"><input class="mc-input__control" id="ac-q-titulo" name="titulo" maxlength="160" required autocomplete="off" placeholder="Ej.: Habilitar el acceso al aula virtual de un docente de Agronomía"></div></div>
       <div class="ac-fila">
-        <div class="mc-field"><label class="mc-field__label" for="ac-q-sol">Quién lo pidió</label>
-          <div class="mc-input"><input class="mc-input__control" id="ac-q-sol" name="solicitante" maxlength="120" required autocomplete="off" placeholder="Persona, área o institución"></div></div>
+        <div class="mc-field"><label class="mc-field__label" for="ac-q-sol">Quién lo pidió <span class="ac-opc">(opcional)</span></label>
+          <div class="mc-input"><input class="mc-input__control" id="ac-q-sol" name="solicitante" maxlength="120" autocomplete="off" placeholder="Vacío si salió de ti"></div></div>
         <div class="mc-field"><span class="mc-field__label">Tipo</span>
           <?= UI::selectDS('tipo', self::tipos(), '', ['tam' => 'md', 'vacio' => 'Elige…', 'aria' => 'Tipo de actividad']) ?></div>
       </div>
@@ -129,8 +129,8 @@ class ActividadesUI
   <div class="ds">
     <?= self::cabeza('dlg-act-nueva', 'mas', 'azul', 'Registrar actividad', 'Lo que hiciste fuera de tus tareas asignadas.') ?>
     <div class="ds-modal__body ac-opciones">
-      <?php if ($conProyectos) echo $op('dlg-act-propia', 'estado-check-cuadro', 'azul', 'Tarea propia', 'En uno de tus proyectos. La valida el PO o el SM.'); ?>
-      <?= $op('dlg-act-req', 'requerimiento', 'naranja', 'Requerimiento propio', 'Te lo pidieron directo. Lo valida un administrador.') ?>
+      <?php if ($conProyectos) echo $op('dlg-act-propia', 'estado-check-cuadro', 'azul', 'Tarea propia', 'En uno de tus proyectos: lo que haces y nadie te pidió.'); ?>
+      <?= $op('dlg-act-req', 'requerimiento', 'naranja', 'Requerimiento propio', 'Algo suelto que te pidieron directo o que salió de ti.') ?>
       <?= $op('dlg-act-part', 'usuarios', 'petroleo', 'Participé en algo de otro', 'Una tarea de otro proyecto o un requerimiento. Lo confirma su responsable.') ?>
     </div>
   </div>

@@ -3,12 +3,12 @@
  * Mis actividades (lib/tasks/Actividades.php): lo que cada quien hace fuera de
  * las tareas que le asignaron y que va a su informe semanal como actividad
  * complementaria.
- *  - «Tarea propia»: se la anota en uno de sus proyectos; la valida el PO o el SM.
- *  - «Requerimiento propio»: uno suelto que le pidieron directo; lo valida un administrador.
+ *  - «Tarea propia»: se la anota en uno de sus proyectos, directo (nadie la valida).
+ *  - «Requerimiento propio»: uno suelto que le pidieron o que salió de la persona, directo.
  *  - «Participé en…»: ayudó en una tarea de otro proyecto o en un requerimiento
  *    suelto; el responsable sigue siendo el mismo y lo confirma.
- *  - «Por validar»: lo que le toca revisar a quien lleva el proyecto.
- * Todo se crea y se valida en modales (lib/tasks/actividades_ui.php).
+ *  - «Por confirmar»: las participaciones en lo suyo que alguien registró.
+ * Todo se crea y se confirma en modales (lib/tasks/actividades_ui.php).
  */
 require_once __DIR__ . '/lib/core/bootstrap.php';
 Auth::requiereLogin();
@@ -77,12 +77,12 @@ UI::cabecera('Mis actividades', 'Lo que haces fuera de tus tareas asignadas. Si 
 <div class="ds ac-pagina">
 
   <?php if ($pend): ?>
-  <!-- Lo que le toca validar a quien lleva el proyecto -->
+  <!-- Las participaciones en lo suyo (o de su proyecto) que alguien registró -->
   <section class="mc-card ac-card" id="por-validar" aria-labelledby="ac-val-t">
     <header class="mc-card__head">
       <span class="mc-tile mc-tile--sm mc-tile--naranja"><?= UI::iconoDS('estado-check-cuadro', 18) ?></span>
-      <div class="mc-card__titles"><h2 class="mc-card__title" id="ac-val-t">Por validar <span class="ac-n mc-num"><?= count($pend) ?></span></h2>
-        <p class="mc-card__sub">¿Cuenta para su informe semanal?</p></div>
+      <div class="mc-card__titles"><h2 class="mc-card__title" id="ac-val-t">Por confirmar <span class="ac-n mc-num"><?= count($pend) ?></span></h2>
+        <p class="mc-card__sub">Dicen que participaron en algo tuyo. ¿Cuenta para su informe semanal?</p></div>
     </header>
     <ul class="ac-lista">
       <?php foreach ($pend as $r): $quien = $mapa[$r['miembro_id']] ?? null; ?>

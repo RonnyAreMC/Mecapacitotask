@@ -2371,26 +2371,60 @@ function dtPintarResponsables(dlg, lista) {
     : 'Sin asignar';
 }
 
-// Quien tiene la tarea (o gestiona el proyecto) suma a alguien de la gente del proyecto
+// Quien tiene la tarea (o gestiona su proyecto) suma a alguien: de la gente de la tarea o de
+// otro equipo. Otro equipo comparte la tarea con ese proyecto (sale también en su tablero).
 function dtPrepararColab(dlg, t) {
   const fila = dlg.querySelector('.dt-fila-colab');
   if (!fila) return;
-  let gente = [];
-  try { gente = JSON.parse(document.getElementById('dt-gente')?.textContent || '[]'); } catch (_) { gente = []; }
+  const leer = (id, def) => { try { return JSON.parse(document.getElementById(id)?.textContent || '') ?? def; } catch (_) { return def; } };
+  const gente = leer('dt-gente', []);   // la gente de este tablero
+  const eq = leer('dt-equipos', { proyecto: 0, equipos: [], personas: {} });
+  const pagina = +eq.proyecto || 0;
+  const propio = +(t.proyecto_id || 0) || pagina;   // el proyecto de la tarea
   const ya = new Set((t.asignados_ids || []).map(Number));
+  const genteDe = (pid) => {
+    if (pid === pagina) return gente;
+    const q = (eq.equipos || []).find((x) => +x.id === pid);
+    return q ? q.gente.map((m) => (eq.personas || {})[m]).filter(Boolean) : [];
+  };
   // Solo los desarrolladores (si no hay ninguno libre, todos), con su foto o sus iniciales
-  const todosLibres = gente.filter((g) => !ya.has(+g.id));
-  const devsLibres = todosLibres.filter((g) => g.dev);
-  const libres = devsLibres.length ? devsLibres : todosLibres;
-  fila.hidden = !t.puede_colab || !libres.length;
+  const libresDe = (pid) => {
+    const todos = genteDe(pid).filter((g) => !ya.has(+g.id));
+    const devs = todos.filter((g) => g.dev);
+    return devs.length ? devs : todos;
+  };
+  const nombreDe = (pid) => ((eq.equipos || []).find((x) => +x.id === pid) || {}).nombre || t.proyecto || 'Este proyecto';
+  const otros = (eq.equipos || []).map((x) => +x.id).filter((i) => i !== propio)
+    .sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), 'es'));
+  const conGente = [propio, ...otros].filter((i) => libresDe(i).length);
+  fila.hidden = !t.puede_colab || !conGente.length;
   fila.dataset.tarea = t.id;
+  fila.dataset.propio = propio;
   fila.querySelector('[data-dt-colab]').hidden = true;
   fila.querySelector('[data-dt-colab-abrir]').hidden = false;
+  const eqSel = fila.querySelector('[data-dt-colab-equipo]');
   const quienSel = fila.querySelector('[data-dt-colab-quien]');
-  quienSel.innerHTML = '<option value="">Elige a la persona…</option>'
-    + libres.map((g) => '<option value="' + (+g.id) + '"' + (g.foto ? ' data-foto="' + esc(g.foto) + '"' : ' data-ini="' + esc(g.ini || '') + '"')
-      + ' data-color="' + esc(g.color || '') + '">' + esc(g.nombre) + '</option>').join('');
-  if (window.DS && DS.refrescar && quienSel.closest('.mc-select')) DS.refrescar(quienSel);
+  const aviso = fila.querySelector('[data-dt-colab-otro]');
+  const pintar = () => {
+    const pid = eqSel ? +eqSel.value || propio : propio;
+    quienSel.innerHTML = '<option value="">Elige a la persona…</option>'
+      + libresDe(pid).map((g) => '<option value="' + (+g.id) + '"' + (g.foto ? ' data-foto="' + esc(g.foto) + '"' : ' data-ini="' + esc(g.ini || '') + '"')
+        + ' data-color="' + esc(g.color || '') + '">' + esc(g.nombre) + '</option>').join('');
+    if (window.DS && DS.refrescar && quienSel.closest('.mc-select')) DS.refrescar(quienSel);
+    // Otro equipo: se dice antes de sumar que la tarea saldrá también en su tablero
+    if (aviso) {
+      aviso.hidden = pid === propio;
+      aviso.querySelector('span').textContent = pid === propio ? '' : 'La tarea sigue siendo de ' + nombreDe(propio) + ' y sale también en el tablero de ' + nombreDe(pid) + '.';
+    }
+  };
+  if (eqSel) {
+    eqSel.innerHTML = conGente.map((i) => '<option value="' + i + '">' + esc(nombreDe(i)) + (i === propio ? ' (el de la tarea)' : '') + '</option>').join('');
+    eqSel.value = String(conGente[0] ?? '');
+    eqSel.closest('.campo').hidden = conGente.length < 2;   // sin otros equipos, no se pregunta
+    if (window.DS && DS.refrescar && eqSel.closest('.mc-select')) DS.refrescar(eqSel);
+    eqSel.onchange = pintar;
+  }
+  pintar();
   fila.querySelector('[data-dt-colab-nota]').value = '';
 }
 
@@ -2414,6 +2448,9 @@ document.addEventListener('click', async (e) => {
   fd.set('ajax', '1');
   fd.set('id', fila.dataset.tarea);
   fd.set('colaborador', quien.value);
+  // De otro equipo: el servidor comparte la tarea con ese proyecto
+  const eqv = +(fila.querySelector('[data-dt-colab-equipo]')?.value || 0);
+  if (eqv && eqv !== +fila.dataset.propio) fd.set('equipo', String(eqv));
   fd.set('nota', fila.querySelector('[data-dt-colab-nota]').value);
   btn.disabled = true;
   let j = null;
@@ -2424,7 +2461,7 @@ document.addEventListener('click', async (e) => {
   const dlg = fila.closest('dialog');
   const colabs = new Set((j.colaboradores || []).map(Number));
   dtPintarResponsables(dlg, (j.asignados || []).map((n, i) => ({ nombre: n, colabora: colabs.has(+(j.asignados_ids || [])[i]) })));
-  dtPrepararColab(dlg, { id: fila.dataset.tarea, asignados_ids: j.asignados_ids || [], puede_colab: true });
+  dtPrepararColab(dlg, { id: fila.dataset.tarea, proyecto_id: +fila.dataset.propio, asignados_ids: j.asignados_ids || [], puede_colab: true });
   dtTraza(dlg, fila.dataset.tarea);
   dlg.dataset.recargar = '1';   // al cerrar, el tablero se pone al día
 });

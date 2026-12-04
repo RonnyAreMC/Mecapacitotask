@@ -1881,16 +1881,38 @@ class TareaRepo
      * Quien tiene la tarea suma a alguien que le ayuda (o que ya le ayudó): queda
      * como responsable más y marcado como colaborador, con para qué. Nada más.
      */
-    public function agregarColaborador(int $id, int $mid, int $quien, string $nota = ''): bool
+    public function agregarColaborador(int $id, int $mid, int $quien, string $nota = '', int $deEquipo = 0): bool
     {
         $t = $this->buscar($id);
         if (!$t || $mid <= 0 || self::tieneAsignado($t, $mid)) return false;
         $col = (array)($t['colaboradores'] ?? []);
-        $col[(string)$mid] = ['por' => $quien, 'en' => date('Y-m-d H:i'), 'nota' => mb_substr(trim($nota), 0, 500)];
+        $col[(string)$mid] = ['por' => $quien, 'en' => date('Y-m-d H:i'), 'nota' => mb_substr(trim($nota), 0, 500)] + ($deEquipo > 0 ? ['equipo' => $deEquipo] : []);
+        // Ayuda de otro equipo: la tarea sale también en el tablero de ese proyecto
+        $extra = [];
+        if ($deEquipo > 0 && $deEquipo !== (int)$t['proyecto_id']) {
+            $extra['compartida_con'] = array_values(array_unique(array_merge(self::compartidaCon($t), [$deEquipo])));
+        }
         self::$motivo = 'colaborador';   // en la historia: «X sumó a Y como colaborador»
-        $ok = $this->actualizar($id, self::camposAsignado(['asignados' => array_merge(self::asignadosDe($t), [$mid])]) + ['colaboradores' => $col]);
+        $ok = $this->actualizar($id, self::camposAsignado(['asignados' => array_merge(self::asignadosDe($t), [$mid])]) + ['colaboradores' => $col] + $extra);
         self::$motivo = '';
         return $ok;
+    }
+
+    /**
+     * Los otros proyectos en cuyo tablero sale también la tarea: los equipos de
+     * quienes se sumaron a ayudar desde otro proyecto. La tarea sigue siendo de
+     * su proyecto (avance, métricas e informes la cuentan solo ahí).
+     */
+    public static function compartidaCon(array $t): array
+    {
+        $propio = (int)($t['proyecto_id'] ?? 0);
+        return array_values(array_unique(array_filter(array_map('intval', (array)($t['compartida_con'] ?? [])), fn($p) => $p > 0 && $p !== $propio)));
+    }
+
+    /** Las tareas de otros proyectos que salen también en el tablero de $proyectoId. */
+    public function compartidasCon(int $proyectoId): array
+    {
+        return array_values(array_filter($this->todas(), fn($t) => in_array($proyectoId, self::compartidaCon($t), true)));
     }
 
     /** Lo que cambió de verdad entre la tarea y lo que se va a guardar */

@@ -67,6 +67,20 @@ $visibles = array_filter($tareas, function ($t) use ($fEstado, $fAsignado) {
     return true;
 });
 
+// Tareas de otros proyectos que salen también aquí porque alguien de este equipo ayuda en
+// ellas (TareaRepo::compartidaCon). Solo se muestran (tabla, kanban y su ficha): el avance,
+// la gente del proyecto y las métricas siguen contando solo las tareas de este proyecto.
+$compartidasTodas = $tareasRepo->compartidasCon($id);
+$compartidas = $verArchivadas ? $compartidasTodas : array_values(array_filter($compartidasTodas, fn($t) => !$esArchivada($t)));
+$nombreProy = [];
+if ($compartidasTodas) foreach ($proyectosRepo->todos() as $pN) $nombreProy[(int)$pN['id']] = (string)$pN['nombre'];
+$deOtro = fn(array $t) => (int)$t['proyecto_id'] !== $id ? ($nombreProy[(int)$t['proyecto_id']] ?? 'otro proyecto') : '';
+foreach ($compartidas as $t) {
+    if ($fEstado !== '' && $t['estado'] !== $fEstado) continue;
+    if ($fAsignado && !TareaRepo::tieneAsignado($t, $fAsignado)) continue;
+    $visibles[] = $t;
+}
+
 // Equipo del proyecto: si esta definido, los selectores de tareas y reuniones
 // solo ofrecen a esas personas (null = proyecto abierto a todo el equipo).
 $equipoProyecto = ProyectoRepo::miembrosDe($proyecto);
@@ -193,7 +207,7 @@ $poProyecto = ProyectoRepo::poDe($proyecto);
 // Crear/editar tareas: solo el PO, el Scrum Master del proyecto y el admin.
 $puedeTareas = puedeGestionarTareas($id);
 // Quien participa sin llevar el proyecto se anota sus tareas propias (lib/tasks/Actividades.php):
-// quedan en el tablero y las valida el PO o el SM antes de contar en su informe semanal.
+// quedan en el tablero y en su informe semanal, directo (nadie las valida).
 $puedePropia = false;
 if (!$puedeTareas && !$esSupervisor && !$verComo && is_file(__DIR__ . '/lib/tasks/actividades_ui.php')) {
     require_once __DIR__ . '/lib/tasks/actividades_ui.php';
@@ -472,7 +486,9 @@ $relChips = function (array $t) use ($relDeTarea): string {
 
 // Quien tiene la tarea (o quien gestiona el proyecto) puede sumar a alguien que le ayuda
 $yoFicha = (int)(Auth::usuario()['id'] ?? 0);
-$verTareaAttr = function (array $t) use ($miembros, $finales, $obsPorTarea, $estadosCat, $prioCat, $proyecto, $infoDep, $cargaExtra, $yoFicha, $puedeGestionar, $esSupervisor): string {
+$verTareaAttr = function (array $t) use ($miembros, $finales, $obsPorTarea, $estadosCat, $prioCat, $proyecto, $infoDep, $cargaExtra, $yoFicha, $puedeGestionar, $esSupervisor, $deOtro, $id): string {
+    // Una compartida por otro proyecto: su nombre, y la gestiona quien lleva ese proyecto
+    $otroP = $deOtro($t);
     $nombres = [];
     $responsables = [];
     $colabs = TareaRepo::colaboradoresDe($t);
@@ -488,13 +504,14 @@ $verTareaAttr = function (array $t) use ($miembros, $finales, $obsPorTarea, $est
         'id'           => (int)$t['id'],
         'titulo'       => $t['titulo'] ?? '',
         'descripcion'  => $t['descripcion'] ?? '',
-        'proyecto'     => $proyecto['nombre'] ?? '',
+        'proyecto'     => $otroP !== '' ? $otroP : ($proyecto['nombre'] ?? ''),
+        'proyecto_id'  => (int)$t['proyecto_id'],
         'estado_badge' => UI::badgeEstadoTarea($t['estado'] ?? '') . UI::badgeEntrega($t),
         'prio_badge'   => UI::badgePrioridad($t['prioridad'] ?? ''),
         'asignados'    => $nombres,
         'responsables' => $responsables,
         'asignados_ids'=> TareaRepo::asignadosDe($t),
-        'puede_colab'  => !$esSupervisor && (TareaRepo::tieneAsignado($t, $yoFicha) || $puedeGestionar),
+        'puede_colab'  => !$esSupervisor && (TareaRepo::tieneAsignado($t, $yoFicha) || ($otroP === '' ? $puedeGestionar : puedeGestionar((int)$t['proyecto_id']))),
         'final'        => in_array($t['estado'] ?? '', $finales, true),   // terminada: sin «venció hace…»
         'fecha_inicio' => $t['fecha_inicio'] ?? '',
         'fecha_limite' => $t['fecha_limite'] ?? '',
@@ -614,6 +631,16 @@ if ($kbFiltro) {
 // El filtro de persona ("Ver como" incluido) manda también aquí
 if ($fAsignado) {
     $kbTareas = array_values(array_filter($kbTareas, fn($t) => TareaRepo::tieneAsignado($t, $fAsignado)));
+}
+// Las compartidas por otro proyecto, con los mismos filtros (rango y persona)
+foreach ($kbFiltro ? $compartidasTodas : $compartidas as $t) {
+    if ($kbFiltro) {
+        $fin = ProyectoRepo::fecha($t['completada_en'] ?? '');
+        $ini = $creadaEl($t);
+        if (!(($fin !== '' && $fin >= $dDesde && $fin <= $dHasta) || ($ini !== '' && $ini >= $dDesde && $ini <= $dHasta))) continue;
+    }
+    if ($fAsignado && !TareaRepo::tieneAsignado($t, $fAsignado)) continue;
+    $kbTareas[] = $t;
 }
 // Contadores de las columnas: los del rango, no los del proyecto entero
 $kbResumen = array_fill_keys(array_keys(Catalogo::estadosTarea()), 0);
@@ -839,7 +866,7 @@ if ($conSprints) {
   <div class="vista-toggle">
     <button type="button" class="tab-btn" data-vista="calendario" data-tip="Calendario"><i class="fa-solid fa-calendar-days"></i> <span class="tab-txt">Calendario</span></button>
     <button type="button" class="tab-btn" data-vista="tareas" data-tip="Tareas"><i class="fa-solid fa-list-check"></i> <span class="tab-txt">Tareas</span>
-      <span class="tab-badge tab-badge-neutro"<?= $nArchivadas > 0 && !$verArchivadas ? ' title="En el tablero, sin las ' . $nArchivadas . ' archivadas (completadas hace más de una semana)"' : '' ?>><?= count($tareas) ?></span>
+      <span class="tab-badge tab-badge-neutro"<?= $nArchivadas > 0 && !$verArchivadas ? ' title="En el tablero, sin las ' . $nArchivadas . ' archivadas (completadas hace más de una semana)"' : '' ?>><?= count($tareas) + count($compartidas) ?></span>
     </button>
     <button type="button" class="tab-btn" data-vista="observaciones" data-tip="Observaciones"><i class="fa-solid fa-comment-dots"></i> <span class="tab-txt">Observaciones</span>
       <?php if ($obsPendientes > 0): ?><span class="tab-badge"><?= $obsPendientes ?></span><?php endif; ?>
@@ -930,7 +957,7 @@ if ($conSprints) {
       <button type="button" class="rs-boton rs-boton--icono rs-boton--primario" aria-label="Nueva tarea" data-ds-tip="Nueva tarea"
               onclick="document.getElementById('dlg-nueva-tarea').showModal()"><?= UI::icono('ds-mas') ?></button>
       <?php elseif ($puedePropia): ?>
-      <button type="button" class="rs-boton rs-boton--icono rs-boton--primario" aria-label="Tarea propia" data-ds-tip="Tarea propia: la valida el PO o el SM"
+      <button type="button" class="rs-boton rs-boton--icono rs-boton--primario" aria-label="Tarea propia" data-ds-tip="Tarea propia: lo que haces y nadie te pidió"
               data-act-abrir="dlg-act-propia"><?= UI::icono('ds-mas') ?></button>
       <?php endif; ?>
     </div>
@@ -991,6 +1018,7 @@ if ($conSprints) {
               <b><button type="button" class="tarea-id btn-copiar" data-copiar="#<?= (int)$t['id'] ?>" title="Copiar #<?= (int)$t['id'] ?> para tus commits">#<?= (int)$t['id'] ?></button> <?= e($t['titulo']) ?><?php $choques = $cargaExtra($t); if ($choques): ?>
                 <span class="kb-carga" title="<?= e(avisoCargaExtra($choques)) ?>"><?= UI::icono('TriangleWarning') ?> <?= count($choques) ?></span>
               <?php endif; ?></b>
+              <?php if (($otroP = $deOtro($t)) !== ''): ?><small class="kb-de-otro" title="Es de <?= e($otroP) ?>: sale aquí porque alguien de este equipo ayuda en ella"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span class="truncate">De <?= e($otroP) ?></span></small><?php endif; ?>
               <?php $descPrev = HtmlRico::texto($t['descripcion'] ?? '', 140); if ($descPrev !== ''): ?><small><?= e($descPrev) ?></small><?php endif; ?>
               <?php
               $depId = (int)($t['depende_de'] ?? 0);
@@ -1067,6 +1095,7 @@ if ($conSprints) {
             <?php endif; ?>
           </td>
           <td class="celda-acciones">
+            <?php if ($deOtro($t) === ''): /* una compartida se edita en su proyecto */ ?>
             <?php if ($puedeTareas): ?>
             <button class="accion-btn" title="Editar"
               data-editar-tarea='<?= e(json_encode([
@@ -1092,6 +1121,7 @@ if ($conSprints) {
               <input type="hidden" name="volver" value="<?= e($urlConFiltros) ?>">
               <button class="accion-btn accion-peligro" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
             </form>
+            <?php endif; ?>
           </td>
         </tr>
         <?php endforeach; ?>
@@ -1173,6 +1203,9 @@ if ($conSprints) {
             <button type="button" class="kb-mover" title="Mover a otra columna" aria-label="Mover a otra columna"><i class="fa-solid fa-ellipsis-vertical"></i></button>
             <?php endif; ?>
             <b><?= e($t['titulo']) ?></b>
+            <?php if (($otroP = $deOtro($t)) !== ''): ?>
+            <small class="kb-de-otro" title="Es de <?= e($otroP) ?>: sale aquí porque alguien de este equipo ayuda en ella"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span class="truncate">De <?= e($otroP) ?></span></small>
+            <?php endif; ?>
             <?php $choques = $cargaExtra($t); if ($choques): ?>
             <span class="kb-carga" title="<?= e(avisoCargaExtra($choques)) ?>">
               <?= UI::icono('TriangleWarning') ?> <?= count($choques) ?>
@@ -1445,7 +1478,7 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
         <button type="button" class="pm-tarea__abrir" data-ver-tarea='<?= $verTareaAttr($t) ?>'>
           <span class="pm-tarea__titulo"><span class="pm-tarea__id">#<?= (int)$t['id'] ?></span> <?= e($t['titulo']) ?></span>
         </button>
-        <?php if ($puedeTareas): ?>
+        <?php if ($puedeTareas && $deOtro($t) === ''): /* una compartida se edita en su proyecto */ ?>
         <button type="button" class="pm-tarea__editar" title="Editar" aria-label="Editar «<?= e($t['titulo']) ?>»"
                 data-editar-tarea='<?= $pmEditarAttr($t) ?>'><i class="fa-solid fa-pen"></i></button>
         <?php endif; ?>
@@ -1454,6 +1487,9 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
         <?php /* Píldora con el color del estado. El ícono del catálogo (un SVG de
                  unos 3 KB) va solo en el encabezado del grupo, no en cada tarjeta. */ ?>
         <span class="pm-pill estado-<?= e($k) ?>"><span class="pm-pill__punto" aria-hidden="true"></span> <?= e($g['label']) ?></span>
+        <?php if (($otroP = $deOtro($t)) !== ''): ?>
+        <span class="kb-de-otro" title="Es de <?= e($otroP) ?>: sale aquí porque alguien de este equipo ayuda en ella"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span class="truncate">De <?= e($otroP) ?></span></span>
+        <?php endif; ?>
         <?php if (isset($prioCat[$pmPrio])): ?>
         <span class="pm-pill pm-prio"><span class="prio-dot prio-<?= e($pmPrio) ?>"></span> <?= e($prioCat[$pmPrio][0]) ?></span>
         <?php endif; ?>
@@ -2706,7 +2742,10 @@ function depPicker(): void { ?>
         <button type="button" class="dt-colab-btn" data-dt-colab-abrir><i class="fa-solid fa-user-plus"></i> Pedir ayuda o sumar a quien te ayudó</button>
         <div class="dt-colab-caja" data-dt-colab hidden>
           <?php /* La lista del DS (assets/ds.js la arma; admin.js le pone las opciones y la refresca) */ ?>
+          <?php /* De qué equipo: el de la tarea u otro (comparte la tarea con ese proyecto: sale también en su tablero) */ ?>
+          <div class="campo"><span>¿De qué equipo?</span><select data-ds-select data-ds-tam="md" aria-label="¿De qué equipo?" data-dt-colab-equipo></select></div>
           <div class="campo"><span>¿A quién?</span><select data-ds-select data-ds-tam="md" data-placeholder="Elige a la persona…" aria-label="¿A quién?" data-dt-colab-quien></select></div>
+          <p class="dt-colab-otro" data-dt-colab-otro hidden><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span></span></p>
           <label class="campo"><span>Para qué (opcional)</span><textarea class="input-meca" rows="2" maxlength="500" data-dt-colab-nota placeholder="Ej. me ayudó con las pruebas del formulario"></textarea></label>
           <div class="dt-colab-pie">
             <button type="button" class="btn-outline btn-meca btn-neutro btn-sm" data-dt-colab-cerrar>Cancelar</button>
@@ -2758,18 +2797,32 @@ foreach (array_unique(array_merge(ProyectoRepo::miembrosDe($proyecto) ?? array_k
         'color' => Catalogo::colorDe($miembros[$midF]['color'] ?? 0), 'dev' => $esDevFiltro($miembros[$midF])];
 }
 usort($genteFicha, fn($a, $b) => strcmp($a['nombre'], $b['nombre']));
+// Y la de los otros equipos activos (con su lista de gente): pedir ayuda a alguien de otro
+// equipo comparte la tarea con ese proyecto (sale también en su tablero)
+$equiposFicha = [];
+$personasFicha = [];
+foreach ($proyectosRepo->todos() as $pF) {
+    if (($pF['estado'] ?? 'activo') === 'completado' || ($listaF = ProyectoRepo::miembrosDe($pF)) === null) continue;
+    $idsF = array_values(array_unique(array_filter(array_merge($listaF, [(int)($pF['scrum'] ?? 0), ProyectoRepo::smRelevoDe($pF)]), fn($m) => isset($miembros[$m]))));
+    if (!$idsF) continue;
+    $equiposFicha[] = ['id' => (int)$pF['id'], 'nombre' => (string)$pF['nombre'], 'gente' => $idsF];
+    foreach ($idsF as $midF) $personasFicha[$midF] ??= ['id' => (int)$midF, 'nombre' => (string)$miembros[$midF]['nombre'],
+        'foto' => (string)($miembros[$midF]['foto'] ?? ''), 'ini' => MiembroRepo::iniciales($miembros[$midF]),
+        'color' => Catalogo::colorDe($miembros[$midF]['color'] ?? 0), 'dev' => $esDevFiltro($miembros[$midF])];
+}
 // Enlace directo a una tarea (proyecto.php?id=…&tarea=…, p. ej. desde Releases): se abre su
 // ficha al entrar, aunque esté archivada y no salga en el tablero
 $tAbrir = (int)($_GET['tarea'] ?? 0) > 0 ? (new TareaRepo())->buscar((int)$_GET['tarea']) : null;
 ?>
 <script type="application/json" id="dt-gente"><?= json_encode($genteFicha, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+<script type="application/json" id="dt-equipos"><?= json_encode(['proyecto' => $id, 'equipos' => $equiposFicha, 'personas' => (object)$personasFicha], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php /* Los íconos (SVG del DS) que pinta admin.js en la ficha: impedimentos y lo que falta para la fecha */ ?>
 <script type="application/json" id="dt-iconos"><?= json_encode([
     'mas' => UI::iconoDS('mas', 16), 'check' => UI::iconoDS('check', 16), 'reabrir' => UI::iconoDS('reintentar', 16),
     'abierto' => Colorimetria::icono('warn', 14), 'resuelto' => Colorimetria::icono('ok', 14), 'reloj' => UI::iconoDS('reloj', 14),
     'vencida' => Colorimetria::icono('crit', 14), 'carga' => UI::iconoDS('usuarios', 16),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<?php if ($tAbrir && (int)$tAbrir['proyecto_id'] === $id): ?>
+<?php if ($tAbrir && ((int)$tAbrir['proyecto_id'] === $id || in_array($id, TareaRepo::compartidaCon($tAbrir), true))): ?>
 <div hidden id="tarea-abrir" data-ver-tarea="<?= $verTareaAttr($tAbrir) ?>"></div>
 <?php endif; ?>
 

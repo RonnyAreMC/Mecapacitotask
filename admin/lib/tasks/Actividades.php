@@ -4,21 +4,19 @@
  * asignaron, para que cuente en su informe semanal sin desordenar el backlog.
  *
  * 1. Tarea propia: quien participa en un proyecto se anota una tarea para sí
- *    mismo (origen 'propia'). Queda en el tablero como cualquier otra y la
- *    valida el Product Owner o el Scrum Master del proyecto (o un administrador
- *    si el proyecto no tiene). Si quien la crea gestiona el proyecto, entra
- *    validada.
+ *    mismo (origen 'propia'): lo que hace y nadie le pidió. Queda en el
+ *    tablero como cualquier otra, directo: nadie la valida (Ronny, 2026-12-04).
  * 2. Requerimiento propio: un requerimiento suelto que alguien le pidió
- *    directo y atendió. Queda como requerimiento a su nombre (origen
- *    'propia') y lo valida un administrador.
+ *    directo o que salió de la persona. Queda como requerimiento a su nombre
+ *    (origen 'propia'), también directo.
  * 3. Participación: alguien ayudó en una tarea de otro proyecto o en un
  *    requerimiento suelto. El responsable sigue siendo el mismo; queda el
  *    registro (colección 'participaciones') en la traza de esa tarea o en el
  *    historial del requerimiento, y lo confirma quien la tiene (o el PO/SM).
  *
- * Las dos pasan un filtro de relevancia (revisar): nada personal («me tomé un
+ * Todo pasa un filtro de relevancia (revisar): nada personal («me tomé un
  * café»), nada vago («hice cosas») y con una línea que diga qué resultado dejó.
- * Lo que la persona que valida marca «No cuenta» no sale en el informe.
+ * Solo la participación se confirma; lo que se marca «No cuenta» no sale en el informe.
  */
 class Actividades
 {
@@ -36,9 +34,13 @@ class Actividades
         'reunion'       => ['Reunión de trabajo', 'reuniones'],
     ];
 
+    /** El «quién lo pidió» de un requerimiento propio que nadie pidió */
+    public const INICIATIVA = 'Iniciativa propia';
+
     /** Estados de la validación: clave => [texto, tono de mc-status] */
     public const VALIDACION = [
-        'pendiente' => ['Por validar', 'warning'],
+        'registrada' => ['Registrada', 'azul'],   // tareas y requerimientos propios: van directo
+        'pendiente' => ['Por validar', 'warning'],   // las de antes del 2026-12-04
         'validada'  => ['Validada', 'success'],
         'rechazada' => ['No cuenta', 'danger'],
     ];
@@ -270,7 +272,6 @@ class Actividades
         }
         $finales = Catalogo::estadosFinales();
         $estados = array_keys(Catalogo::estadosTarea());
-        $gestiona = puedeGestionarTareas($pid);
         $repo = new TareaRepo();
         $t = $repo->crear([
             'proyecto_id' => $pid, 'titulo' => $titulo,
@@ -280,13 +281,9 @@ class Actividades
             'fecha_inicio' => $hecha ? $fecha : $hoy, 'fecha_limite' => $fecha,
             'origen' => 'propia', 'asignados' => [$uid],
         ]);
-        $act = ['tipo' => $tipo, 'detalle' => $detalle, 'validacion' => $gestiona ? 'validada' : 'pendiente',
-                'validada_por' => $gestiona ? $uid : 0, 'validada_en' => $gestiona ? date('Y-m-d H:i') : '', 'motivo' => ''];
+        // Directo: nadie la valida (sale de la persona y nadie se la pidió)
+        $act = ['tipo' => $tipo, 'detalle' => $detalle, 'validacion' => 'registrada', 'validada_por' => 0, 'validada_en' => '', 'motivo' => ''];
         (new JsonStore('tareas'))->update((int)$t['id'], ['actividad' => $act] + ($hecha ? ['completada_en' => $fecha] : []));
-        if (!$gestiona) {
-            self::avisar(self::validadoresProyecto($pid), 'Tarea propia por validar',
-                (string)$yo['nombre'] . ' anotó «' . $titulo . '» en ' . $proyectos[$pid] . '. Revisa si cuenta para su informe.', $uid, 'actividades.php#por-validar');
-        }
         return $repo->buscar((int)$t['id']) ?? $t;
     }
 
@@ -305,9 +302,9 @@ class Actividades
 
     /**
      * Un requerimiento suelto que la persona atendió (o va a atender) sin que
-     * se lo asignaran: alguien se lo pidió directo. Queda como requerimiento
-     * más, a su nombre, en Requerimientos y en su bandeja, y lo valida un
-     * administrador. $d: titulo, solicitante, tipo, detalle, cuando, fecha.
+     * se lo asignaran: alguien se lo pidió directo o salió de la persona. Queda
+     * como requerimiento más, a su nombre, en Requerimientos y en su bandeja,
+     * directo (nadie lo valida). $d: titulo, solicitante, tipo, detalle, cuando, fecha.
      */
     public static function crearReqPropio(array $yo, array $d): array|string
     {
@@ -317,7 +314,8 @@ class Actividades
         $solicitante = mb_substr(trim((string)($d['solicitante'] ?? '')), 0, 120);
         $detalle = mb_substr(trim((string)($d['detalle'] ?? '')), 0, 1500);
         $tipo = (string)($d['tipo'] ?? '');
-        if (mb_strlen($solicitante) < 3) return 'Escribe quién lo pidió (la persona, el área o la institución).';
+        // Si nadie se lo pidió (salió de la persona), queda como iniciativa propia
+        if (mb_strlen($solicitante) < 3) $solicitante = self::INICIATIVA;
         if (!isset(self::TIPOS[$tipo])) return 'Elige qué tipo de actividad es.';
         if ($err = self::revisar($titulo, $detalle)) return $err;
         $hecha = ($d['cuando'] ?? 'hecha') === 'hecha';
@@ -330,7 +328,6 @@ class Actividades
             if (self::esPropia($r) && (int)($r['creado_por'] ?? 0) === $uid && substr((string)($r['creado'] ?? ''), 0, 10) >= $hace30
                 && self::normal((string)$r['titulo']) === $nTit) return 'Ya anotaste ese requerimiento.';
         }
-        $admin = Auth::esAdmin();
         $ahora = date('Y-m-d H:i');
         $r = $repo->crear([
             'titulo' => $titulo, 'detalle' => HtmlRico::limpiar('<p>' . nl2br(e($detalle)) . '</p>'), 'solicitante' => $solicitante,
@@ -338,14 +335,10 @@ class Actividades
         ]);
         $repo->actualizar((int)$r['id'], [
             'estado' => $hecha ? 'hecho' : 'asignado', 'asignados' => [$uid], 'asignado_en' => $ahora, 'origen' => 'propia',
-            'actividad' => ['tipo' => $tipo, 'detalle' => $detalle, 'validacion' => $admin ? 'validada' : 'pendiente',
-                            'validada_por' => $admin ? $uid : 0, 'validada_en' => $admin ? $ahora : '', 'motivo' => ''],
+            'actividad' => ['tipo' => $tipo, 'detalle' => $detalle, 'validacion' => 'registrada', 'validada_por' => 0, 'validada_en' => '', 'motivo' => ''],
         ] + ($hecha ? ['cerrado_en' => $fecha . ' ' . date('H:i'), 'cerrado_por' => $uid, 'nota_cierre' => mb_substr($detalle, 0, 600)] : []));
-        $repo->anotar((int)$r['id'], $uid, 'Lo registró como requerimiento propio (' . mb_strtolower(self::TIPOS[$tipo][0]) . ', ' . ($hecha ? 'ya atendido' : 'por atender') . '). Lo pidió ' . $solicitante . '.');
-        if (!$admin) {
-            self::avisar(self::admins(), 'Requerimiento propio por validar',
-                (string)$yo['nombre'] . ' anotó «' . $titulo . '» (lo pidió ' . $solicitante . '). Revisa si cuenta para su informe.', $uid, 'actividades.php#por-validar');
-        }
+        $repo->anotar((int)$r['id'], $uid, 'Lo registró como requerimiento propio (' . mb_strtolower(self::TIPOS[$tipo][0]) . ', ' . ($hecha ? 'ya atendido' : 'por atender') . '). '
+            . ($solicitante === self::INICIATIVA ? 'Salió de su iniciativa.' : 'Lo pidió ' . $solicitante . '.'));
         return $repo->buscar((int)$r['id']) ?? $r;
     }
 
@@ -523,22 +516,14 @@ class Actividades
 
     /* ================= Listas para la página ================= */
 
-    /** Lo que $uid tiene por validar o confirmar (lo más viejo primero). */
+    /** Las participaciones que $uid tiene por confirmar (lo más viejo primero). */
     public static function pendientesPara(int $uid): array
     {
         if ($uid <= 0 || Auth::esSupervisor()) return [];
         $out = [];
         $proyectos = [];
         foreach ((new ProyectoRepo())->todos() as $p) $proyectos[(int)$p['id']] = $p;
-        foreach ((new TareaRepo())->todas() as $t) {
-            if (!self::esPropia($t) || self::validacionDe($t)['estado'] !== 'pendiente') continue;
-            if (!self::puedeValidar('tarea', $t, $uid)) continue;
-            $out[] = self::filaTarea($t, $proyectos);
-        }
-        foreach ((new RequerimientoRepo())->todos() as $r) {
-            if (!self::esPropia($r) || self::validacionDe($r)['estado'] !== 'pendiente' || !self::puedeValidar('req', $r, $uid)) continue;
-            $out[] = self::filaReq($r);
-        }
+        // Las tareas y los requerimientos propios van directo (2026-12-04): solo se confirman las participaciones
         foreach (self::participaciones() as $p) {
             if (($p['estado'] ?? '') !== 'pendiente' || !self::puedeValidar('part', $p, $uid)) continue;
             $out[] = self::filaPart($p, $proyectos);
@@ -601,6 +586,13 @@ class Actividades
         ];
     }
 
+    /** «Lo pidió Felipe Arévalo · Subgerente» o «Iniciativa propia» */
+    private static function quienPidio(array $r): string
+    {
+        $s = trim((string)($r['solicitante'] ?? ''));
+        return $s === self::INICIATIVA ? $s : 'Lo pidió ' . ($s !== '' ? $s : 'alguien');
+    }
+
     private static function filaReq(array $r): array
     {
         $v = self::validacionDe($r);
@@ -609,7 +601,7 @@ class Actividades
         return [
             'clase' => 'req', 'id' => (int)$r['id'], 'miembro_id' => (int)($r['creado_por'] ?? 0),
             'titulo' => (string)$r['titulo'], 'detalle' => $v['detalle'], 'tipo_act' => $v['tipo'],
-            'contexto' => 'Lo pidió ' . ((string)($r['solicitante'] ?? '') ?: 'alguien'), 'proyecto_id' => 0,
+            'contexto' => self::quienPidio($r), 'proyecto_id' => 0,
             'fecha' => $hecho && $fin !== '' ? $fin : (string)(($r['fecha_fin'] ?? '') ?: substr((string)($r['creado'] ?? ''), 0, 10)),
             'hecha' => $hecho, 'horas' => 0.0,
             'estado' => $v['estado'], 'estado_txt' => self::VALIDACION[$v['estado']][0], 'tono' => self::VALIDACION[$v['estado']][1],
@@ -660,7 +652,7 @@ class Actividades
             if ($fin === '' || $fin < $desde || $fin > $hasta) continue;
             $v = self::validacionDe($r);
             $out[] = ['actividad' => (string)$r['titulo'],
-                      'contexto' => 'Requerimiento propio · lo pidió ' . ((string)($r['solicitante'] ?? '') ?: 'alguien') . (isset(self::TIPOS[$v['tipo']]) ? ' · ' . self::TIPOS[$v['tipo']][0] : ''),
+                      'contexto' => 'Requerimiento propio · ' . mb_strtolower(self::quienPidio($r)) . (isset(self::TIPOS[$v['tipo']]) ? ' · ' . self::TIPOS[$v['tipo']][0] : ''),
                       'fecha' => date('d/m/Y', strtotime($fin)), 'estado' => self::VALIDACION[$v['estado']][0], 'orden' => $fin];
         }
         foreach (self::store()->where('miembro_id', $uid) as $p) {

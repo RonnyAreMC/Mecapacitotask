@@ -125,7 +125,7 @@ final class ContextoTareas
             'por_la_api' => [
                 'que_es' => 'En vez de pegar el JSON, tu asistente puede crear tareas, asociar commits y cambiar estados con tu token personal (Mi perfil → Tu asistente de código → Conectar). Allí mismo están las instrucciones listas para pegar en CLAUDE.md, AGENTS.md o .github/copilot-instructions.md.',
                 'crear_tareas' => 'Administrador o Scrum Master: POST api.php?r=tareas con este mismo JSON ({"tareas":[…]}); primero con "validar": true.',
-                'tarea_propia' => 'Cualquiera del equipo: POST api.php?r=propia {"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer", "fecha":"AAAA-MM-DD"}. Queda asignada a quien la crea y la valida el PO o el SM; los proyectos y los tipos salen de GET api.php?r=yo («crear»).',
+                'tarea_propia' => 'Cualquiera del equipo: POST api.php?r=propia {"proyecto_id":N, "titulo":"…", "tipo":"desarrollo", "detalle":"…", "cuando":"por_hacer", "fecha":"AAAA-MM-DD"}. Queda asignada a quien la crea, directo (nadie la valida); los proyectos y los tipos salen de GET api.php?r=yo («crear»).',
                 'ver_items' => 'GET api.php?r=items&equipo=Beta (o &release=R2): los ítems tal como están en el panel.',
             ],
             'commits' => [
