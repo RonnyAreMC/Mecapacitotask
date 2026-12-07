@@ -8984,6 +8984,9 @@ html.dark .obs-destino { background: color-mix(in srgb, var(--btn-azul) 20%, tra
   background: color-mix(in srgb, var(--c-secondary) 12%, transparent);
 }
 .kb-de-otro .truncate { min-width: 0; }
+/* MecaSelect: el nombre del grupo (la gente de otro equipo) encima de sus opciones */
+.ms-grupo { padding: 10px 10px 4px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--c-text-soft); }
+.ms-grupo:first-child { padding-top: 4px; }
 .pm-tarea__meta .kb-de-otro { margin-top: 0; }
 
 @media (max-width: 720px) {

@@ -313,6 +313,60 @@ function fechasRequerimiento(array $post): array
     return ['fecha_inicio' => $ini, 'fecha_fin' => $fin];
 }
 
+/**
+ * Responsables de otros equipos en una tarea (el selector del PO o el SM manda «persona:proyecto»):
+ * la tarea queda compartida con esos proyectos y sale también en su tablero, con sus responsables
+ * (TareaRepo::compartidaCon). Cuenta solo en el avance de su proyecto. Se recalcula al guardar: si
+ * se quita a la gente de un equipo, deja de salir allá. Los que se sumaron con «Pedir ayuda» desde
+ * otro equipo también cuentan. A quien lleva cada equipo que entra (PO, SM y relevos) le llega el aviso.
+ */
+function compartirTareaPorResponsables(int $tid, mixed $entrada, TareaRepo $tareas, ProyectoRepo $proyectos, MiembroRepo $miembros): string
+{
+    $t = $tareas->buscar($tid);
+    if (!$t) return '';
+    $propio = (int)$t['proyecto_id'];
+    $asig = TareaRepo::asignadosDe($t);
+    $antes = TareaRepo::compartidaCon($t);
+    $genteDe = fn(array $p) => ($l = ProyectoRepo::miembrosDe($p)) === null ? null : array_merge($l, [ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
+    $equiposDe = [];
+    foreach ((array)$entrada as $v) {
+        if (!preg_match('/^(\d+):(\d+)$/', (string)$v, $mm)) continue;
+        [$mid, $pid] = [(int)$mm[1], (int)$mm[2]];
+        if ($pid === $propio || !in_array($mid, $asig, true)) continue;
+        $p = $proyectos->buscar($pid);
+        if (!$p || ($p['estado'] ?? 'activo') === 'completado' || !in_array($mid, $genteDe($p) ?? [], true)) continue;
+        $equiposDe[$mid] = $pid;
+    }
+    // Quien ya estaba de otro equipo y sigue, aunque llegue sin «:proyecto»: se mantiene
+    foreach ((array)($t['equipos_de'] ?? []) as $midA => $pidA) {
+        if (in_array((int)$midA, $asig, true) && (int)$pidA !== $propio) $equiposDe[(int)$midA] ??= (int)$pidA;
+    }
+    // Los que entraron con «Pedir ayuda» desde otro equipo y siguen en la tarea
+    foreach ((array)($t['colaboradores'] ?? []) as $midC => $c) {
+        if (!empty($c['equipo']) && in_array((int)$midC, $asig, true) && (int)$c['equipo'] !== $propio) $equiposDe[(int)$midC] ??= (int)$c['equipo'];
+    }
+    $ahora = array_values(array_unique(array_values($equiposDe)));
+    sort($ahora);
+    $tareas->actualizar($tid, ['equipos_de' => $equiposDe, 'compartida_con' => $ahora]);
+    $entran = array_values(array_diff($ahora, $antes));
+    $salen = array_values(array_diff($antes, $ahora));
+    $nombreP = fn(int $pid) => (string)($proyectos->buscar($pid)['nombre'] ?? 'otro proyecto');
+    $yo = (int)(Auth::usuario()['id'] ?? 0);
+    $yoNom = (string)(Auth::usuario()['nombre'] ?? 'Alguien');
+    $deProy = $nombreP($propio);
+    foreach ($entran as $pid) {
+        $p = $proyectos->buscar($pid) ?? [];
+        $suyos = array_keys(array_filter($equiposDe, fn($x) => $x === $pid));
+        $nombres = array_values(array_filter(array_map(fn($m) => (string)($miembros->buscar($m)['nombre'] ?? ''), $suyos)));
+        $llevan = array_values(array_diff(array_unique(array_filter([ProyectoRepo::poDe($p), ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p), (int)($p['po_relevo'] ?? 0)])), array_merge($suyos, [$yo])));
+        if ($llevan) avisoPanel($llevan, 'tarea', 'Tu equipo participa en una tarea de ' . $deProy,
+            $yoNom . ' puso a ' . implode(' y ', $nombres) . ' en #' . $tid . ' «' . $t['titulo'] . '». Sale también en el tablero de ' . $nombreP($pid) . '.',
+            'proyecto.php?id=' . $pid . '&tarea=' . $tid);
+    }
+    return ($entran ? ' Sale también en el tablero de ' . implode(' y ', array_map($nombreP, $entran)) . '.' : '')
+        . ($salen ? ' Ya no sale en el tablero de ' . implode(' y ', array_map($nombreP, $salen)) . '.' : '');
+}
+
 function derivarRequerimiento(RequerimientoRepo $repo, int $reqId, array $ids, MiembroRepo $miembros, array $fechas = [], string $nota = ''): string
 {
     $validos = [];
@@ -1647,6 +1701,7 @@ switch ($accion) {
         $tCreada = $tareas->buscar((int)$t['id']);
         $msgRel = relAmarrar((int)$t['id'], $pid, $_POST);
         [$msg, $tipo] = notificarSiAsignada($t, TareaRepo::asignadosDe($t), [], $proyectos, $miembros);
+        $msg .= compartirTareaPorResponsables((int)$t['id'], $_POST['asignados'] ?? [], $tareas, $proyectos, $miembros);
         $msg .= notificarDepsExternas($tCreada, [], $deps, $proyectos, $miembros, $tareas);
         sincronizarCalendario($tCreada, $proyectos, $miembros, $tareas);
         chequearEntrega($pid, $proyectos, $tareas);
@@ -1752,6 +1807,7 @@ switch ($accion) {
           + TareaRepo::camposAsignado($_POST));
         $tActual = $tareas->buscar((int)$t['id']);
         [$msg, $tipo] = notificarSiAsignada($tActual, TareaRepo::asignadosDe($tActual), $asignadosAntes, $proyectos, $miembros);
+        $msg .= compartirTareaPorResponsables((int)$t['id'], $_POST['asignados'] ?? [], $tareas, $proyectos, $miembros);
         $msg .= avisarTareaTerminada($tActual, $t['estado'] ?? 'pendiente', $_POST['estado'] ?? 'pendiente', (int)(Auth::usuario()['id'] ?? 0));
         $msg .= notificarDepsExternas($tActual, $depsAntes, $depsEd, $proyectos, $miembros, $tareas);
         sincronizarCalendario($tActual, $proyectos, $miembros, $tareas);

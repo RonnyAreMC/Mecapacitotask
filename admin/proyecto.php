@@ -81,6 +81,14 @@ foreach ($compartidas as $t) {
     $visibles[] = $t;
 }
 
+// Quien está en una tarea como ayuda de OTRO equipo (tarea compartida: responsables de otro equipo o
+// «Pedir ayuda»): no es gente de este proyecto, ni en los selectores ni en los filtros
+$ayudaDeOtro = function (array $t): array {
+    $eq = array_map('intval', (array)($t['equipos_de'] ?? []));
+    foreach ((array)($t['colaboradores'] ?? []) as $midC => $c) if (!empty($c['equipo'])) $eq[(int)$midC] = (int)$c['equipo'];
+    return $eq;
+};
+
 // Equipo del proyecto: si esta definido, los selectores de tareas y reuniones
 // solo ofrecen a esas personas (null = proyecto abierto a todo el equipo).
 $equipoProyecto = ProyectoRepo::miembrosDe($proyecto);
@@ -93,7 +101,8 @@ if ($equipoProyecto !== null) {
     // nadie (proyecto nuevo), se ofrece a todo el equipo para poder empezar.
     $participan = [];
     foreach ($tareas as $t) {
-        foreach (TareaRepo::asignadosDe($t) as $mid) $participan[(int)$mid] = true;
+        $ayudaT = $ayudaDeOtro($t);
+        foreach (TareaRepo::asignadosDe($t) as $mid) if (!isset($ayudaT[$mid])) $participan[(int)$mid] = true;
     }
     foreach ((new JsonStore('reuniones'))->where('proyecto_id', $id) as $r) {
         foreach (array_map('intval', (array)($r['invitados'] ?? [])) as $mid) $participan[$mid] = true;
@@ -109,8 +118,9 @@ if ($equipoProyecto !== null) {
 // Quien ya tiene tareas aqui pero salio del equipo: se sigue ofreciendo para
 // no perder la asignacion existente al editar la tarea.
 foreach ($tareas as $t) {
+    $ayudaT = $ayudaDeOtro($t);
     foreach (TareaRepo::asignadosDe($t) as $mid) {
-        if (isset($miembros[$mid]) && !isset($delProyecto[$mid])) {
+        if (isset($miembros[$mid]) && !isset($delProyecto[$mid]) && !isset($ayudaT[$mid])) {
             $delProyecto[$mid] = $miembros[$mid];
         }
     }
@@ -206,6 +216,52 @@ $scrumProyecto = ProyectoRepo::scrumDe($proyecto);
 $poProyecto = ProyectoRepo::poDe($proyecto);
 // Crear/editar tareas: solo el PO, el Scrum Master del proyecto y el admin.
 $puedeTareas = puedeGestionarTareas($id);
+
+// Responsables de otros equipos (los elige el PO o el SM al crear o editar): en el selector van como
+// «persona:proyecto». Con alguien de otro equipo, la tarea queda compartida con ese proyecto y sale
+// también en su tablero, con todos sus responsables (actions.php → compartirTareaPorResponsables).
+$otrosEquiposAsignar = [];
+if ($puedeTareas) {
+    foreach ($proyectosRepo->todos() as $pO) {
+        if ((int)$pO['id'] === $id || ($pO['estado'] ?? 'activo') === 'completado' || ($listaO = ProyectoRepo::miembrosDe($pO)) === null) continue;
+        $genteO = [];
+        foreach (array_merge($listaO, [ProyectoRepo::scrumDe($pO), ProyectoRepo::smRelevoDe($pO)]) as $midO) {
+            if ($midO > 0 && isset($miembros[$midO]) && !isset($delProyecto[$midO])) $genteO[(int)$midO] = (string)$miembros[$midO]['nombre'];
+        }
+        if (!$genteO) continue;
+        asort($genteO, SORT_NATURAL | SORT_FLAG_CASE);
+        $otrosEquiposAsignar[(int)$pO['id']] = ['nombre' => (string)$pO['nombre'], 'gente' => $genteO];
+    }
+    uasort($otrosEquiposAsignar, fn($a, $b) => strnatcasecmp($a['nombre'], $b['nombre']));
+}
+// El valor de cada responsable al editar: los de otro equipo, «persona:proyecto» (si no, se perderían)
+$valoresAsignados = function (array $t) use ($otrosEquiposAsignar): array {
+    $eq = array_map('intval', (array)($t['equipos_de'] ?? []));
+    foreach ((array)($t['colaboradores'] ?? []) as $midC => $c) if (!empty($c['equipo'])) $eq[(int)$midC] ??= (int)$c['equipo'];
+    return array_map(fn($mid) => isset($eq[$mid], $otrosEquiposAsignar[$eq[$mid]]['gente'][$mid]) ? $mid . ':' . $eq[$mid] : $mid, TareaRepo::asignadosDe($t));
+};
+// Quien ya tiene tareas aquí sin estar en ningún equipo: también se ofrece, para no quitarlo al editar
+$fueraAsignar = [];
+if ($puedeTareas) {
+    foreach ($tareasTodas as $tF) foreach ($valoresAsignados($tF) as $vF) {
+        if (is_int($vF) && !isset($delProyecto[$vF]) && isset($miembros[$vF])) $fueraAsignar[$vF] = (string)$miembros[$vF]['nombre'];
+    }
+}
+$selectResponsables = function (string $clase = '') use ($opcionesAsignar, $otrosEquiposAsignar, $fueraAsignar): string {
+    $h = '<select name="asignados[]" class="select-meca' . ($clase !== '' ? ' ' . e($clase) : '') . '" multiple>';
+    foreach ($opcionesAsignar as $k => $v) $h .= '<option value="' . (int)$k . '">' . e($v) . '</option>';
+    foreach ($otrosEquiposAsignar as $pidO => $q) {
+        $h .= '<optgroup label="' . e($q['nombre']) . '">';
+        foreach ($q['gente'] as $midO => $nom) $h .= '<option value="' . (int)$midO . ':' . (int)$pidO . '">' . e($nom . ' · ' . $q['nombre']) . '</option>';
+        $h .= '</optgroup>';
+    }
+    if ($fueraAsignar) {
+        $h .= '<optgroup label="Otras personas">';
+        foreach ($fueraAsignar as $midF => $nom) $h .= '<option value="' . (int)$midF . '">' . e($nom) . '</option>';
+        $h .= '</optgroup>';
+    }
+    return $h . '</select>';
+};
 // Quien participa sin llevar el proyecto se anota sus tareas propias (lib/tasks/Actividades.php):
 // quedan en el tablero y en su informe semanal, directo (nadie las valida).
 $puedePropia = false;
@@ -1104,7 +1160,7 @@ if ($conSprints) {
                   'descripcion' => $t['descripcion'] ?? '',
                   'prioridad' => $t['prioridad'],
                   'estado' => $t['estado'],
-                  'asignados' => TareaRepo::asignadosDe($t),
+                  'asignados' => $valoresAsignados($t),
                   'fecha_inicio' => $t['fecha_inicio'] ?? '',
                   'fecha_limite' => $t['fecha_limite'] ?? '',
                   'depende_de' => (int)($t['depende_de'] ?? 0), 'dependencias' => TareaRepo::dependenciasDe($t),
@@ -1400,7 +1456,7 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
     'descripcion' => $t['descripcion'] ?? '',
     'prioridad' => $t['prioridad'],
     'estado' => $t['estado'],
-    'asignados' => TareaRepo::asignadosDe($t),
+    'asignados' => $valoresAsignados($t),
     'fecha_inicio' => $t['fecha_inicio'] ?? '',
     'fecha_limite' => $t['fecha_limite'] ?? '',
     'depende_de' => (int)($t['depende_de'] ?? 0), 'dependencias' => TareaRepo::dependenciasDe($t),
@@ -1551,7 +1607,7 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
       // el calendario abria SIEMPRE el detalle de solo lectura — ni el admin
       // podia editar una tarea desde ahi — y ademas PHP avisaba por cada
       // evento pintado, reventando la rejilla del mes.
-      $pintarEv = function (array $ev) use ($color, $finales, $hoyIso, $id, $verTareaAttr, $depSolo, $puedeTareas) {
+      $pintarEv = function (array $ev) use ($color, $finales, $hoyIso, $id, $verTareaAttr, $depSolo, $puedeTareas, $valoresAsignados) {
           if ($ev['tipo'] === 'tarea') {
               $t = $ev['dato']; $pos = $ev['pos'];
               $esDep = isset($depSolo[(int)$t['id']]);   // ajena, incluida por ser dependencia de una mía
@@ -1560,7 +1616,7 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
               $venc = ($ev['fin'] < $hoyIso) && !in_array($t['estado'] ?? '', $finales, true);
               $datos = e(json_encode([
                   'id' => (int)$t['id'], 'titulo' => $t['titulo'], 'descripcion' => $t['descripcion'] ?? '',
-                  'prioridad' => $t['prioridad'], 'estado' => $t['estado'], 'asignados' => TareaRepo::asignadosDe($t),
+                  'prioridad' => $t['prioridad'], 'estado' => $t['estado'], 'asignados' => $valoresAsignados($t),
                   'fecha_inicio' => $t['fecha_inicio'] ?? '',
                   'fecha_limite' => $t['fecha_limite'] ?? '', 'depende_de' => (int)($t['depende_de'] ?? 0), 'dependencias' => TareaRepo::dependenciasDe($t),
                   'adjuntos' => TareaRepo::adjuntosDe($t),
@@ -2501,8 +2557,8 @@ function depPicker(): void { ?>
       <section class="wz-panel">
         <label class="campo">
           <span>Responsables</span>
-          <?= UI::select('asignados', $opcionesAsignar, [], false, '', true) ?>
-          <small class="campo-ayuda">Puedes elegir varias personas. <?= UI::ayudaEquipoProyecto($equipoProyecto) ?></small>
+          <?= $selectResponsables() ?>
+          <small class="campo-ayuda">Puedes elegir varias personas<?= $otrosEquiposAsignar ? ', también de otros equipos (escribe el nombre del equipo): la tarea sale además en su tablero' : '' ?>. <?= UI::ayudaEquipoProyecto($equipoProyecto) ?></small>
         </label>
         <?php depPicker(); ?>
         <?= UI::adjuntosTarea() ?>
@@ -2573,8 +2629,8 @@ function depPicker(): void { ?>
       <section class="wz-panel">
         <label class="campo">
           <span>Responsables</span>
-          <?= UI::select('asignados', $opcionesAsignar, [], false, 'js-et-asignado', true) ?>
-          <small class="campo-ayuda">Puedes elegir varias personas. <?= UI::ayudaEquipoProyecto($equipoProyecto) ?></small>
+          <?= $selectResponsables('js-et-asignado') ?>
+          <small class="campo-ayuda">Puedes elegir varias personas<?= $otrosEquiposAsignar ? ', también de otros equipos (escribe el nombre del equipo): la tarea sale además en su tablero' : '' ?>. <?= UI::ayudaEquipoProyecto($equipoProyecto) ?></small>
         </label>
         <?php depPicker(); ?>
         <?= UI::adjuntosTarea() ?>

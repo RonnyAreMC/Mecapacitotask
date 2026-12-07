@@ -374,7 +374,17 @@ const MecaSelect = {
 
     const buildOpts = () => {
       opts.innerHTML = '';
+      let grupo = null;
       [...sel.options].forEach((o) => {
+        // Un <optgroup> (p. ej. la gente de otro equipo) lleva su nombre encima
+        const g = o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement : null;
+        if (g && g !== grupo) {
+          const h = document.createElement('div');
+          h.className = 'ms-grupo';
+          h.textContent = g.label;
+          opts.appendChild(h);
+        }
+        grupo = g;
         const el = document.createElement('div');
         el.className = 'ms-opt' + (o.selected ? ' sel' : '') + (o.disabled ? ' dis' : '');
         el.innerHTML = avatarMs(o) + '<span>' + o.textContent + '</span><i class="fa-solid fa-check"></i>';
@@ -430,6 +440,12 @@ const MecaSelect = {
       q = q.toLowerCase();
       // Por el nombre (no por las iniciales de la foto)
       opts.querySelectorAll('.ms-opt').forEach((el) => { el.style.display = (el.querySelector(':scope > span')?.textContent || el.textContent).toLowerCase().includes(q) ? '' : 'none'; });
+      // El nombre del grupo solo si quedó alguna opción suya a la vista
+      opts.querySelectorAll('.ms-grupo').forEach((h) => {
+        let n = h.nextElementSibling, ve = false;
+        while (n && !n.classList.contains('ms-grupo')) { if (n.style.display !== 'none') { ve = true; break; } n = n.nextElementSibling; }
+        h.style.display = ve ? '' : 'none';
+      });
     };
 
     trigger.addEventListener('click', (e) => {
