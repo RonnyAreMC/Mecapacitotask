@@ -379,15 +379,26 @@ const MecaSelect = {
         // Un <optgroup> (p. ej. la gente de otro equipo) lleva su nombre encima
         const g = o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement : null;
         if (g && g !== grupo) {
+          // data-seccion: un título que agrupa varios grupos («Responsables externos · otros equipos»)
+          if (g.dataset.seccion) {
+            const t = document.createElement('div');
+            t.className = 'ms-seccion';
+            t.textContent = g.dataset.seccion;
+            opts.appendChild(t);
+          }
+          // data-color: el encabezado lleva el color del equipo
           const h = document.createElement('div');
-          h.className = 'ms-grupo';
+          h.className = 'ms-grupo' + (g.dataset.color ? ' ms-grupo--color' : '');
+          if (g.dataset.color) h.style.setProperty('--eq', g.dataset.color);
           h.textContent = g.label;
           opts.appendChild(h);
         }
         grupo = g;
         const el = document.createElement('div');
-        el.className = 'ms-opt' + (o.selected ? ' sel' : '') + (o.disabled ? ' dis' : '');
-        el.innerHTML = avatarMs(o) + '<span>' + o.textContent + '</span><i class="fa-solid fa-check"></i>';
+        el.className = 'ms-opt' + (o.selected ? ' sel' : '') + (o.disabled ? ' dis' : '') + (o.dataset.eqColor ? ' ms-opt--eq' : '');
+        if (o.dataset.eqColor) el.style.setProperty('--eq', o.dataset.eqColor);
+        el.dataset.q = (o.dataset.q || o.textContent).toLowerCase();   // data-q: también por el equipo
+        el.innerHTML = avatarMs(o) + '<span>' + escMs(o.textContent) + '</span><i class="fa-solid fa-check"></i>';
         el.addEventListener('click', () => {
           if (o.disabled) return;
           if (multi) {
@@ -409,7 +420,7 @@ const MecaSelect = {
       const elegidas = [...sel.selectedOptions];
       if (multi) {
         label.innerHTML = elegidas.length
-          ? elegidas.map((o) => '<span class="ms-chip">' + o.textContent +
+          ? elegidas.map((o) => '<span class="ms-chip' + (o.dataset.eqColor ? ' ms-chip--eq" style="--eq:' + escMs(o.dataset.eqColor) : '') + '">' + escMs(o.dataset.chip || o.textContent) +
               '<i class="fa-solid fa-xmark" data-val="' + o.value.replace(/"/g, '&quot;') + '"></i></span>').join('')
           : '<span class="ms-ph">' + (sel.dataset.ph || 'Selecciona…') + '</span>';
       } else if (elegidas[0] && avatarMs(elegidas[0])) {
@@ -439,13 +450,14 @@ const MecaSelect = {
     const filtrar = (q) => {
       q = q.toLowerCase();
       // Por el nombre (no por las iniciales de la foto)
-      opts.querySelectorAll('.ms-opt').forEach((el) => { el.style.display = (el.querySelector(':scope > span')?.textContent || el.textContent).toLowerCase().includes(q) ? '' : 'none'; });
-      // El nombre del grupo solo si quedó alguna opción suya a la vista
-      opts.querySelectorAll('.ms-grupo').forEach((h) => {
-        let n = h.nextElementSibling, ve = false;
-        while (n && !n.classList.contains('ms-grupo')) { if (n.style.display !== 'none') { ve = true; break; } n = n.nextElementSibling; }
-        h.style.display = ve ? '' : 'none';
-      });
+      opts.querySelectorAll('.ms-opt').forEach((el) => { el.style.display = (el.dataset.q || el.querySelector(':scope > span')?.textContent || el.textContent).toLowerCase().includes(q) ? '' : 'none'; });
+      // El encabezado de un grupo (y el título de una sección) solo si quedó alguna opción suya a la vista
+      const conVisibles = (h, corta) => {
+        for (let n = h.nextElementSibling; n && !corta(n); n = n.nextElementSibling) if (n.classList.contains('ms-opt') && n.style.display !== 'none') return true;
+        return false;
+      };
+      opts.querySelectorAll('.ms-grupo').forEach((h) => { h.style.display = conVisibles(h, (n) => n.classList.contains('ms-grupo') || n.classList.contains('ms-seccion')) ? '' : 'none'; });
+      opts.querySelectorAll('.ms-seccion').forEach((h) => { h.style.display = conVisibles(h, (n) => n.classList.contains('ms-seccion')) ? '' : 'none'; });
     };
 
     trigger.addEventListener('click', (e) => {

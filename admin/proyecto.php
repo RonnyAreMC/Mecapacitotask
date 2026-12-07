@@ -230,7 +230,7 @@ if ($puedeTareas) {
         }
         if (!$genteO) continue;
         asort($genteO, SORT_NATURAL | SORT_FLAG_CASE);
-        $otrosEquiposAsignar[(int)$pO['id']] = ['nombre' => (string)$pO['nombre'], 'gente' => $genteO];
+        $otrosEquiposAsignar[(int)$pO['id']] = ['nombre' => (string)$pO['nombre'], 'color' => ProyectoRepo::colorBase($pO), 'gente' => $genteO];
     }
     uasort($otrosEquiposAsignar, fn($a, $b) => strnatcasecmp($a['nombre'], $b['nombre']));
 }
@@ -247,18 +247,28 @@ if ($puedeTareas) {
         if (is_int($vF) && !isset($delProyecto[$vF]) && isset($miembros[$vF])) $fueraAsignar[$vF] = (string)$miembros[$vF]['nombre'];
     }
 }
-$selectResponsables = function (string $clase = '') use ($opcionesAsignar, $otrosEquiposAsignar, $fueraAsignar): string {
+// El selector de responsables (crear y editar): «Responsables internos» (este proyecto) y, aparte,
+// «Responsables externos» con un encabezado del color de cada equipo. MecaSelect (admin.js) pinta
+// data-seccion como título, data-color en el encabezado del grupo y data-eq-color en la opción y su chip.
+$selectResponsables = function (string $clase = '') use ($opcionesAsignar, $otrosEquiposAsignar, $fueraAsignar, $proyecto): string {
     $h = '<select name="asignados[]" class="select-meca' . ($clase !== '' ? ' ' . e($clase) : '') . '" multiple>';
+    $h .= '<optgroup label="' . e((string)$proyecto['nombre']) . '" data-seccion="Responsables internos" data-color="' . e(ProyectoRepo::colorBase($proyecto)) . '">';
     foreach ($opcionesAsignar as $k => $v) $h .= '<option value="' . (int)$k . '">' . e($v) . '</option>';
-    foreach ($otrosEquiposAsignar as $pidO => $q) {
-        $h .= '<optgroup label="' . e($q['nombre']) . '">';
-        foreach ($q['gente'] as $midO => $nom) $h .= '<option value="' . (int)$midO . ':' . (int)$pidO . '">' . e($nom . ' · ' . $q['nombre']) . '</option>';
-        $h .= '</optgroup>';
-    }
+    $h .= '</optgroup>';
     if ($fueraAsignar) {
-        $h .= '<optgroup label="Otras personas">';
+        $h .= '<optgroup label="Otras personas (ya tienen tareas aquí)">';
         foreach ($fueraAsignar as $midF => $nom) $h .= '<option value="' . (int)$midF . '">' . e($nom) . '</option>';
         $h .= '</optgroup>';
+    }
+    $primero = true;
+    foreach ($otrosEquiposAsignar as $pidO => $q) {
+        $h .= '<optgroup label="' . e($q['nombre']) . '" data-color="' . e($q['color']) . '"' . ($primero ? ' data-seccion="Responsables externos · otros equipos"' : '') . '>';
+        foreach ($q['gente'] as $midO => $nom) {
+            $h .= '<option value="' . (int)$midO . ':' . (int)$pidO . '" data-chip="' . e($nom . ' · ' . $q['nombre']) . '" data-eq-color="' . e($q['color']) . '"'
+                . ' data-q="' . e(mb_strtolower($nom . ' ' . $q['nombre'] . ' externo')) . '">' . e($nom) . '</option>';
+        }
+        $h .= '</optgroup>';
+        $primero = false;
     }
     return $h . '</select>';
 };
