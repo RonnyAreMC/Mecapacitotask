@@ -37,23 +37,61 @@ if (is_file(__DIR__ . '/lib/ai/IA.php') && is_file(__DIR__ . '/lib/ai/IAFuncione
 }
 
 /* ---------- 1. Subir y leer ---------- */
+// La lectura con IA tarda de uno a varios minutos. Mientras tanto la sesión queda libre
+// (la página pregunta ?estado=1 cada pocos segundos) y, si la conexión se corta, la lectura
+// sigue en el servidor y deja el resultado (o el error) en la sesión: al volver, se retoma.
+// Lo que se está leyendo: $_SESSION['bl_imp_lee'][$pid]; el error sin mostrar: bl_imp_err.
+const BL_LEE_MAX = 900;   // más de 15 minutos «leyendo» es que el proceso se cayó
+$esFetch = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
+$jsonLee = function (array $d): never {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    exit(json_encode($d, JSON_UNESCAPED_UNICODE));
+};
+// ¿Cómo va? Se revisa al esperar y al volver a entrar; un error se entrega una sola vez
+$leyendo = $_SESSION['bl_imp_lee'][$pid] ?? null;
+if ($leyendo && time() - (int)($leyendo['desde'] ?? 0) > BL_LEE_MAX) {
+    unset($_SESSION['bl_imp_lee'][$pid]);
+    $leyendo = null;
+    $_SESSION['bl_imp_err'][$pid] ??= 'La lectura se interrumpió en el servidor. Sube el documento otra vez.';
+}
+if (isset($_GET['estado'])) {
+    $errLee = (string)($_SESSION['bl_imp_err'][$pid] ?? '');
+    unset($_SESSION['bl_imp_err'][$pid]);
+    $jsonLee(['leyendo' => (bool)$leyendo, 'segundos' => $leyendo ? time() - (int)$leyendo['desde'] : 0,
+        'listo' => !$leyendo && !empty($_SESSION['bl_imp'][$pid]['datos']['historias']), 'error' => $errLee]);
+}
 if (!empty($_GET['otro'])) {
-    unset($_SESSION['bl_imp'][$pid]);
+    unset($_SESSION['bl_imp'][$pid], $_SESSION['bl_imp_err'][$pid]);
     redirigir($aqui);
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Sin leer nada todavía: un error va como JSON (la página lo muestra) o como aviso
+    $falla = function (string $msg) use ($esFetch, $jsonLee, $aqui): never {
+        if ($esFetch) $jsonLee(['ok' => false, 'error' => $msg]);
+        redirigir($aqui, $msg, 'error');
+    };
+    if ($leyendo) $falla('Ya se está leyendo «' . $leyendo['nombre'] . '». Espera a que termine.');
     $f = $_FILES['archivo'] ?? null;
     if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
-        redirigir($aqui, ($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? 'El archivo supera el límite del servidor (' . ini_get('upload_max_filesize') . ').' : 'No llegó el archivo: elígelo otra vez.', 'error');
+        $falla(($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? 'El archivo supera el límite del servidor (' . ini_get('upload_max_filesize') . ').' : 'No llegó el archivo: elígelo otra vez.');
     }
     $nombre = mb_substr(basename((string)$f['name']), 0, 160);
     $ext = strtolower(pathinfo($nombre, PATHINFO_EXTENSION));
-    if (!in_array($ext, ['docx', 'pdf', 'md', 'txt'], true)) redirigir($aqui, 'Sube el documento en Word (.docx), PDF, Markdown o texto.', 'error');
+    if (!in_array($ext, ['docx', 'pdf', 'md', 'txt'], true)) $falla('Sube el documento en Word (.docx), PDF, Markdown o texto.');
     $conLaIA = ($_POST['lectura'] ?? '') === 'ia';
+
+    // Una lectura nueva: lo anterior de este proyecto se descarta y se suelta la sesión
+    unset($_SESSION['bl_imp'][$pid], $_SESSION['bl_imp_err'][$pid]);
+    $_SESSION['bl_imp_lee'][$pid] = ['desde' => time(), 'nombre' => $nombre];
+    session_write_close();
+    ignore_user_abort(true);   // si se corta la conexión, la lectura sigue y deja su resultado
+    @set_time_limit(900);
+    $datos = null;
+    $lectura = 'directa';
+    $iaMeta = [];
+    $error = '';
     try {
-        $datos = null;
-        $lectura = 'directa';
-        $iaMeta = [];
         if ($ext === 'docx' && !$conLaIA) {
             $datos = BacklogImport::leer(BacklogImport::bloquesDocx($f['tmp_name']));
             if (!$datos['historias']) $datos = null;   // no trae el formato: que lo lea la IA
@@ -62,18 +100,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$conIA) throw new RuntimeException($ext === 'docx'
                 ? 'Ese Word no trae el formato de historias de InnoTech y la IA no está configurada para leerlo (consola de IA → «Historias de usuario desde un documento»).'
                 : 'Para leer un PDF o un texto hace falta la IA (consola de IA → «Historias de usuario desde un documento»).');
-            @set_time_limit(300);
             $r = IAFunciones::historiasDocumento($proyecto, IA::leerArchivo($nombre, $f['tmp_name']), $nombre);
             $datos = ['meta' => $r['meta'], 'epicas' => $r['epicas'], 'historias' => $r['historias']];
             $iaMeta = ['modelo' => (string)($r['modelo'] ?? ''), 'costo' => (float)($r['costo'] ?? 0), 'tokens' => (int)($r['tokens'] ?? 0)];
             $lectura = 'ia';
         }
+        if (empty($datos['historias'])) throw new RuntimeException('No encontré historias de usuario en «' . $nombre . '».');
     } catch (Throwable $e) {
-        redirigir($aqui, $e->getMessage(), 'error');
+        $error = $e->getMessage();
+    }
+    // Se vuelve a abrir la sesión para dejar el resultado donde la página lo busca
+    @session_start();
+    unset($_SESSION['bl_imp_lee'][$pid]);
+    if ($error !== '') {
+        if (!$esFetch) redirigir($aqui, $error, 'error');
+        $_SESSION['bl_imp_err'][$pid] = $error;   // por si la conexión ya se cortó: lo entrega ?estado=1
+        $jsonLee(['ok' => false, 'error' => $error]);
     }
     $_SESSION['bl_imp'][$pid] = ['nombre' => $nombre, 'lectura' => $lectura, 'ia' => $iaMeta, 'datos' => $datos, 'fecha' => date('Y-m-d H:i')];
-    redirigir($aqui, 'Leí ' . count($datos['historias']) . ' historia(s) de «' . $nombre . '». Revisa cuáles entran y a qué sprint van.');
+    $msgLee = 'Leí ' . count($datos['historias']) . ' historia(s) de «' . $nombre . '». Revisa cuáles entran y a qué sprint van.';
+    if (!$esFetch) redirigir($aqui, $msgLee);
+    $_SESSION['flash'][] = ['success', $msgLee];
+    $jsonLee(['ok' => true, 'url' => $aqui]);
 }
+// Un error de una lectura que terminó sin nadie mirando (se cortó la conexión): se muestra una vez
+$errAlVolver = (string)($_SESSION['bl_imp_err'][$pid] ?? '');
+unset($_SESSION['bl_imp_err'][$pid]);
 
 $imp = $_SESSION['bl_imp'][$pid] ?? null;
 if (!is_array($imp) || empty($imp['datos']['historias'])) $imp = null;
@@ -88,7 +140,8 @@ $urlSprints = 'proyecto.php?id=' . $pid . '#vista-sprints';
     <span class="mc-crumbs__cur">Importar historias</span>
   </nav>
 <?php if (!$imp): /* ======================= Subir el documento ======================= */ ?>
-  <form class="bl-hu" method="post" action="<?= e($aqui) ?>" enctype="multipart/form-data" data-bl-imp-subir>
+  <form class="bl-hu" method="post" action="<?= e($aqui) ?>" enctype="multipart/form-data" data-bl-imp-subir
+        data-estado="<?= e($aqui . '&estado=1') ?>"<?= $leyendo ? ' data-leyendo="' . (time() - (int)$leyendo['desde']) . '" data-leyendo-nombre="' . e((string)$leyendo['nombre']) . '"' : '' ?>>
     <header class="bl-hu__cab">
       <div class="bl-hu__tit"><h1 class="bl-hu__h">Importar historias</h1>
         <p class="bl-hu__proy"><span class="bl-hu__lbl">Proyecto:</span> <b><?= e((string)$proyecto['nombre']) ?></b> <span class="bl-hu__sep">·</span> desde el documento de planificación</p></div>
@@ -102,6 +155,10 @@ $urlSprints = 'proyecto.php?id=' . $pid . '#vista-sprints';
         <section class="rl-pan">
           <header class="rl-pan__cab"><h3>El documento</h3></header>
           <div class="rl-pan__cuerpo bl-imp__cuerpo">
+            <?php if ($errAlVolver !== ''): ?>
+            <div class="mc-alert mc-alert--danger mc-alert--compact" role="alert"><?= UI::iconoDS('alerta', 20, 'mc-alert__icon') ?>
+              <div class="mc-alert__content"><p class="mc-alert__desc">La última lectura no se pudo terminar: <?= e($errAlVolver) ?></p></div></div>
+            <?php endif; ?>
             <label class="bl-imp__drop" data-bl-imp-drop>
               <input type="file" name="archivo" accept=".docx,.pdf,.md,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required data-bl-imp-archivo>
               <span class="bl-doc" data-bl-doc data-tipo="" aria-hidden="true"><svg class="bl-doc__hoja" viewBox="0 0 48 60"><path class="bl-doc__papel" d="M7 2h25l12 12v41a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z"/><path class="bl-doc__dobles" d="M32 2v9a3 3 0 0 0 3 3h9"/><g class="bl-doc__lineas"><rect x="10" y="21" width="22" height="3" rx="1.5"/><rect x="10" y="28" width="28" height="3" rx="1.5"/><rect x="10" y="35" width="18" height="3" rx="1.5"/><rect x="10" y="42" width="25" height="3" rx="1.5"/></g></svg><span class="bl-doc__tipo" data-bl-doc-tipo>DOC</span><span class="bl-doc__scan"></span></span>
@@ -120,6 +177,11 @@ $urlSprints = 'proyecto.php?id=' . $pid . '#vista-sprints';
                 <small class="bl-lee__arch" data-bl-lee-arch></small>
                 <ol class="bl-lee__pasos" data-bl-lee-pasos></ol>
                 <span class="bl-lee__barra" aria-hidden="true"><i></i></span>
+                <small class="bl-lee__tiempo" data-bl-lee-tiempo></small>
+                <div class="bl-lee__error" data-bl-lee-error hidden>
+                  <p data-bl-lee-error-txt></p>
+                  <button type="button" class="rs-boton" data-bl-lee-otra><?= rlIco('reintentar', 18) ?><span>Intentar de nuevo</span></button>
+                </div>
               </div>
             </div>
             <div class="bl-imp__ops" role="radiogroup" aria-label="Cómo leerlo">
@@ -346,36 +408,106 @@ $urlSprints = 'proyecto.php?id=' . $pid . '#vista-sprints';
       ponerTipo(doc, t);
       drop.classList.toggle('is-lleno', !!f); btn.disabled = !f;
     };
-    // Mientras el servidor lee: el documento analizándose y los pasos, uno tras otro
+    // Mientras el servidor lee: el documento analizándose, los pasos (con tiempos parecidos a los
+    // reales: con IA, de uno a tres minutos) y cuánto lleva. Se puede salir: la lectura sigue allá.
     var PASOS = {
       directa: [['Abrir el Word', 350], ['Encontrar las épicas', 450], ['Leer las historias de usuario', 600], ['Sacar reglas y criterios Dado · Cuando · Entonces', 700], ['Armar la vista previa', 0]],
-      ia: [['Preparar el documento', 1800], ['Enviarlo a la IA', 4000], ['La IA lee el documento', 14000], ['Sacar las historias y sus criterios', 12000], ['Revisar lo que devolvió', 8000], ['Armar la vista previa', 0]]
+      ia: [['Preparar el documento', 2500], ['Enviarlo a la IA', 5000], ['La IA lee el documento', 30000], ['Sacar las historias y sus criterios', 35000], ['Revisar lo que devolvió', 20000], ['Armar la vista previa', 0]]
     };
-    var analizar = function () {
-      var f = inp.files && inp.files[0], t = f ? tipoDe(f.name) : '';
-      var conIA = (subir.querySelector('[name=lectura]:checked') || {}).value === 'ia' || (t !== '' && t !== 'docx');
+    var aqui = subir.getAttribute('action'), urlEstado = subir.getAttribute('data-estado');
+    var tiempo = subir.querySelector('[data-bl-lee-tiempo]'), tit = subir.querySelector('[data-bl-lee-tit]');
+    var timerT = 0, timerP = 0, pasoT = 0;
+    var reloj = function (desde) {
+      var t0 = Date.now() - (desde || 0) * 1000;
+      var tick = function () {
+        var s = Math.max(0, Math.round((Date.now() - t0) / 1000)), ia = lee.classList.contains('is-ia');
+        tiempo.innerHTML = '<span>Lleva <b>' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + '</b></span>'
+          + '<span>' + (!ia ? 'Suele tardar unos segundos.' : s >= 150 ? 'Es un documento largo: la IA sigue trabajando.' : 'Con IA suele tardar de 1 a 3 minutos.') + '</span>'
+          + (ia ? '<span>Puedes salir de esta página: la lectura sigue y, al volver, la retomas aquí.</span>' : '');
+      };
+      tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
+    };
+    var analizar = function (o) {
+      o = o || {};
+      var f = inp.files && inp.files[0], nombre = o.nombre || (f ? f.name : ''), t = tipoDe(nombre);
+      var conIA = !!o.ia || (subir.querySelector('[name=lectura]:checked') || {}).value === 'ia' || (t !== '' && t !== 'docx');
       var pasos = PASOS[conIA ? 'ia' : 'directa'];
       ponerTipo(subir.querySelector('[data-bl-lee-doc]'), t);
       lee.classList.toggle('is-ia', conIA);
-      subir.querySelector('[data-bl-lee-arch]').textContent = f ? f.name + ' · ' + peso(f.size) : '';
-      var ol = subir.querySelector('[data-bl-lee-pasos]'), tit = subir.querySelector('[data-bl-lee-tit]');
+      lee.classList.remove('is-error');
+      subir.querySelector('[data-bl-lee-error]').hidden = true;
+      subir.querySelector('[data-bl-lee-arch]').textContent = f && !o.nombre ? f.name + ' · ' + peso(f.size) : nombre;
+      var ol = subir.querySelector('[data-bl-lee-pasos]');
       ol.innerHTML = pasos.map(function (p) { return '<li><i aria-hidden="true"></i><span>' + p[0] + '</span></li>'; }).join('');
-      var lis = ol.querySelectorAll('li'), k = 0;
-      var avanzar = function () {
+      // Al volver a una lectura en curso, los pasos siguen desde donde iría
+      var lis = ol.querySelectorAll('li'), k = 0, ya = (o.desde || 0) * 1000;
+      while (k < pasos.length - 1 && pasos[k][1] && ya >= pasos[k][1]) { ya -= pasos[k][1]; k++; }
+      var avanzar = function (resto) {
         lis.forEach(function (li, i) { li.className = i < k ? 'is-hecho' : i === k ? 'is-actual' : ''; });
-        tit.textContent = (conIA ? 'La IA está analizando' : 'Analizando') + ' el documento… ' + pasos[k][0].toLowerCase();
-        if (pasos[k][1] && k < pasos.length - 1) setTimeout(function () { k++; avanzar(); }, pasos[k][1]);
+        tit.textContent = pasos[k][0] + '…';
+        clearTimeout(pasoT);
+        if (pasos[k][1] && k < pasos.length - 1) pasoT = setTimeout(function () { k++; avanzar(0); }, Math.max(500, pasos[k][1] - (resto || 0)));
       };
-      avanzar();
+      avanzar(ya);
+      reloj(o.desde || 0);
       drop.hidden = true;
       subir.querySelector('.bl-imp__ops').classList.add('is-leyendo');
       lee.hidden = false;
+    };
+    var fallo = function (msg) {
+      clearInterval(timerT); clearTimeout(timerP); clearTimeout(pasoT);
+      lee.classList.add('is-error');
+      tit.textContent = 'No se pudo leer el documento';
+      subir.querySelector('[data-bl-lee-error-txt]').textContent = msg;
+      subir.querySelector('[data-bl-lee-error]').hidden = false;
+    };
+    var listo = function () { clearInterval(timerT); tit.textContent = 'Listo: armando la vista previa…'; location.href = aqui; };
+    // Pregunta cómo va hasta que termine (si se cortó la conexión o al volver a entrar)
+    var vacios = 0;
+    var esperar = function (pronto) {
+      clearTimeout(timerP);
+      timerP = setTimeout(function () {
+        fetch(urlEstado, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+          if (d.listo) return listo();
+          if (d.error) return fallo(d.error);
+          if (d.leyendo) { vacios = 0; return esperar(); }
+          if (++vacios >= 3) return fallo('La lectura no terminó. Sube el documento otra vez.');
+          esperar();
+        }).catch(function () { esperar(); });   // sin conexión un momento: se sigue preguntando
+      }, pronto ? 1500 : 4000);
     };
     inp.addEventListener('change', pintar);
     ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('is-encima'); }); });
     ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove('is-encima'); }); });
     drop.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files.length) { inp.files = e.dataTransfer.files; pintar(); } });
-    subir.addEventListener('submit', function () { btn.disabled = true; analizar(); });
+    subir.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!inp.files || !inp.files[0]) return;
+      btn.disabled = true;
+      var fd = new FormData(subir);
+      analizar();
+      fetch(aqui, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.ok) return listo();
+          // Ya se muestra aquí: el que quedó guardado (para cuando vuelvas) se descarta
+          fetch(urlEstado, { credentials: 'same-origin', cache: 'no-store' }).catch(function () {});
+          fallo(d.error || 'No se pudo leer el documento.');
+        })
+        // Se cortó la conexión o el servidor tardó demasiado en responder: la lectura sigue allá
+        .catch(function () { esperar(true); });
+    });
+    subir.querySelector('[data-bl-lee-otra]').addEventListener('click', function () {
+      lee.hidden = true; lee.classList.remove('is-error');
+      drop.hidden = false; subir.querySelector('.bl-imp__ops').classList.remove('is-leyendo');
+      btn.disabled = !(inp.files && inp.files[0]);
+    });
+    // Volvió mientras se leía: se retoma la espera
+    if (subir.hasAttribute('data-leyendo')) {
+      btn.disabled = true;
+      analizar({ ia: true, desde: +subir.getAttribute('data-leyendo') || 0, nombre: subir.getAttribute('data-leyendo-nombre') || '' });
+      esperar(true);
+    }
     return;
   }
   var f = document.querySelector('[data-bl-imp]');

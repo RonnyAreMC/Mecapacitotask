@@ -6451,9 +6451,19 @@ a.bl-fila__abrir, a.bl-card__abrir { color: inherit; text-decoration: none; }
 @keyframes bl-lee-giro { to { transform: rotate(360deg); } }
 .bl-lee__barra { position: relative; display: block; height: 4px; margin-top: 4px; overflow: hidden; border-radius: 999px; background: var(--progress-track); }
 .bl-lee__barra i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: inherit; background: var(--primary); animation: bl-lee-barra 1.4s ease-in-out infinite; }
+.bl-lee__tiempo { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--ink-muted); font-size: .78rem; line-height: 1.45; }
+.bl-lee__tiempo:empty { display: none; }
+.bl-lee__tiempo b { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* Si la lectura falla: el motivo y «Intentar de nuevo», sin la animación */
+.bl-lee__error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.bl-lee__error[hidden] { display: none; }
+.bl-lee__error p { margin: 0; color: var(--danger-ink); font-size: .85rem; line-height: 1.45; overflow-wrap: anywhere; }
+.bl-lee.is-error { grid-template-columns: minmax(0, 1fr); }
+.bl-lee.is-error .bl-lee__escena, .bl-lee.is-error .bl-lee__pasos, .bl-lee.is-error .bl-lee__barra, .bl-lee.is-error .bl-lee__tiempo { display: none; }
 @keyframes bl-lee-barra { to { left: 100%; } }
 .bl-imp__ops.is-leyendo { pointer-events: none; opacity: .55; }
-@media (max-width: 640px) { .bl-lee { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .bl-lee__pasos li { justify-content: center; } }
+.bl-hu__acc .rs-boton:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }   /* «Leer documento» mientras lee */
+@media (max-width: 640px) { .bl-lee { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .bl-lee__pasos li, .bl-lee__tiempo { justify-content: center; } .bl-lee__error { align-items: center; } }
 @media (prefers-reduced-motion: reduce) {
   .bl-doc--grande, .bl-doc--grande .bl-doc__lineas rect, .bl-imp__drop.is-lleno .bl-doc { animation: none; }
   .bl-doc--grande .bl-doc__scan, .bl-lee__ficha, .bl-lee__chispa { display: none; }

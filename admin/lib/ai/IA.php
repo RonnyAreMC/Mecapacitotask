@@ -305,7 +305,7 @@ final class IA
         if ($cfg['tope_mensual'] > 0 && self::gastoMes() >= $cfg['tope_mensual']) {
             throw new IAError(sprintf('Se alcanzó el tope de gasto de IA de este mes (US$ %.2f).', $cfg['tope_mensual']));
         }
-        @set_time_limit(240);
+        @set_time_limit(600);   // con el reintento, una lectura larga puede ir para varios minutos
 
         $cola = array_values(array_unique(array_filter([$asig['principal'], $asig['respaldo']])));
         $errores = [];
@@ -319,9 +319,20 @@ final class IA
                 if ($clave === '') { $errores[] = $k['etiqueta'] . ': no se pudo descifrar'; continue; }
                 $t0 = microtime(true);
                 try {
-                    $r = $m['proveedor'] === 'openai'
-                        ? self::openai($m['codigo'], $clave, $sistema, $texto, $archivos, $op)
-                        : self::gemini($m['codigo'], $clave, $sistema, $texto, $archivos, $op);
+                    // Si el proveedor falla de paso (un 5xx como el 504, o se venció el tiempo), se
+                    // reintenta una vez con la misma clave antes de pasar a la siguiente o al respaldo
+                    for ($intento = 1; ; $intento++) {
+                        try {
+                            $r = $m['proveedor'] === 'openai'
+                                ? self::openai($m['codigo'], $clave, $sistema, $texto, $archivos, $op)
+                                : self::gemini($m['codigo'], $clave, $sistema, $texto, $archivos, $op);
+                            break;
+                        } catch (IAError $e) {
+                            if ($intento >= 2 || !self::transitorio($e->getMessage())) throw $e;
+                            $errores[] = $m['nombre'] . ' (' . $k['etiqueta'] . '): ' . $e->getMessage() . ' · se reintentó';
+                            sleep(4);
+                        }
+                    }
                     $costo = self::costo($m, $r['entrada'], $r['salida']);
                     self::registrar(['tarea' => $tarea, 'proveedor' => $m['proveedor'], 'modelo' => $m['codigo'],
                         'entrada' => $r['entrada'], 'salida' => $r['salida'], 'costo' => $costo, 'estado' => 'ok',
@@ -336,7 +347,17 @@ final class IA
         self::registrar(['tarea' => $tarea, 'proveedor' => '', 'modelo' => '', 'entrada' => 0, 'salida' => 0,
             'costo' => 0, 'estado' => 'error', 'error' => mb_substr(implode(' | ', $errores), 0, 600),
             'proyecto_id' => (int)($op['proyecto_id'] ?? 0)]);
-        throw new IAError('La IA no respondió. ' . ($errores ? end($errores) : 'Revisa la consola de IA.'));
+        // Lo que se muestra: el último fallo de verdad (no «sin clave» del respaldo) y, si fue de paso, qué hacer
+        $reales = array_values(array_filter($errores, fn($e) => !preg_match('/: sin clave$|no está activo en la consola$|· se reintentó$/', $e)));
+        $motivo = $reales ? end($reales) : ($errores ? end($errores) : 'Revisa la consola de IA.');
+        $dePaso = (bool)preg_match('/el proveedor está fallando|sin conexión con el proveedor/', $motivo);
+        throw new IAError('La IA no respondió. ' . $motivo . ($dePaso ? '. El servicio de IA está fallando ahora mismo: inténtalo de nuevo en unos minutos.' : ''));
+    }
+
+    /** ¿Es un fallo de paso del proveedor (vale reintentar)? Un 5xx o la conexión que no respondió a tiempo. */
+    private static function transitorio(string $error): bool
+    {
+        return str_starts_with($error, 'el proveedor está fallando') || str_starts_with($error, 'sin conexión con el proveedor');
     }
 
     /** Prueba rápida de un modelo con una clave (botón "Probar" de la consola). */
@@ -442,7 +463,7 @@ final class IA
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_POST => true, CURLOPT_POSTFIELDS => $json, CURLOPT_HTTPHEADER => $cabeceras,
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => 200,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => 240,
             ]);
             $resp = curl_exec($ch);
             $st   = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -451,7 +472,7 @@ final class IA
             if ($resp === false) throw new IAError('sin conexión con el proveedor (' . $err . ')');
         } else {
             $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $cabeceras),
-                'content' => $json, 'timeout' => 200, 'ignore_errors' => true]]);
+                'content' => $json, 'timeout' => 240, 'ignore_errors' => true]]);
             $resp = @file_get_contents($url, false, $ctx);
             if ($resp === false) throw new IAError('sin conexión con el proveedor');
             $st = 0;
