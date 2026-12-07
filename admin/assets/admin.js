@@ -394,6 +394,7 @@ const MecaSelect = {
           opts.appendChild(h);
         }
         grupo = g;
+        if (o.hidden) return;   // el texto de ayuda («Elige a quién…») no se ofrece como opción
         const el = document.createElement('div');
         el.className = 'ms-opt' + (o.selected ? ' sel' : '') + (o.disabled ? ' dis' : '') + (o.dataset.eqColor ? ' ms-opt--eq' : '');
         if (o.dataset.eqColor) el.style.setProperty('--eq', o.dataset.eqColor);
@@ -425,6 +426,8 @@ const MecaSelect = {
           : '<span class="ms-ph">' + (sel.dataset.ph || 'Selecciona…') + '</span>';
       } else if (elegidas[0] && avatarMs(elegidas[0])) {
         label.innerHTML = avatarMs(elegidas[0]) + '<span class="ms-label__txt">' + escMs(elegidas[0].textContent) + '</span>';
+      } else if (elegidas[0] && elegidas[0].hidden) {
+        label.innerHTML = '<span class="ms-ph">' + escMs(elegidas[0].textContent) + '</span>';
       } else {
         label.textContent = elegidas[0] ? elegidas[0].textContent : (sel.dataset.ph || '');
       }
@@ -2289,16 +2292,26 @@ function abrirDetalleTarea(t) {
   // Carga cruzada: requerimientos sueltos que le cayeron a la misma persona en
   // esas fechas. Explica por qué la tarea puede ir lenta sin tener que
   // preguntar; el servidor ya cruzó los rangos.
+  // Va plegado (con muchas tareas tapaba el detalle): «Ver» lo abre y se recuerda la elección.
   const carga = dlg.querySelector('.dt-carga');
   if (carga) {
     const lista = t.carga_extra || [];
     carga.hidden = !lista.length;
-    carga.innerHTML = lista.length
-      ? '<b>' + dtIco('carga') + 'También tiene trabajo en paralelo en estas fechas</b><ul>' + lista.map((c) =>
-          '<li>' + esc(c.persona) + ' — <i>' + esc(c.origen || '') + '</i>: «' + esc(c.titulo) +
-          '» del ' + esc(c.ini) + ' al ' + esc(c.fin) + '</li>'
-        ).join('') + '</ul>'
-      : '';
+    carga.innerHTML = '';
+    if (lista.length) {
+      // Por persona: su nombre una sola vez y debajo lo suyo
+      const porPersona = new Map();
+      lista.forEach((c) => { if (!porPersona.has(c.persona)) porPersona.set(c.persona, []); porPersona.get(c.persona).push(c); });
+      const quien = porPersona.size === 1 ? esc(String([...porPersona.keys()][0]).trim().split(/\s+/)[0]) + ' tiene' : 'Sus responsables tienen';
+      carga.innerHTML = '<summary>' + dtIco('carga') + '<span class="dt-carga__txt">' + quien + ' trabajo en paralelo en estas fechas</span>'
+        + '<em class="dt-carga__n">' + lista.length + '</em><span class="dt-carga__ver" aria-hidden="true"></span></summary>'
+        + '<div class="dt-carga__cuerpo">' + [...porPersona].map(([p, items]) =>
+            (porPersona.size > 1 ? '<p class="dt-carga__quien">' + esc(p) + '</p>' : '')
+            + '<ul>' + items.map((c) => '<li><i>' + esc(c.origen || '') + '</i> · «' + esc(c.titulo) + '» <small>del ' + esc(c.ini) + ' al ' + esc(c.fin) + '</small></li>').join('') + '</ul>'
+          ).join('') + '</div>';
+      carga.open = localStorage.getItem('dtCargaAbierta') === '1';
+      carga.ontoggle = () => { try { localStorage.setItem('dtCargaAbierta', carga.open ? '1' : '0'); } catch (e) { /* sin almacenamiento */ } };
+    }
   }
 
   // Cuánto queda (o cuánto lleva vencida): es lo primero que uno mira
@@ -2546,7 +2559,7 @@ function dtPintarTraza(dlg, cajas, d, id) {
   const plazo = (rot, val, nota) => '<div><span>' + rot + '</span><b>' + (val ? esc(val) : '<i>' + nota + '</i>') + '</b></div>';
   const plan = d.inicio_plan || d.fin_plan ? (d.inicio_plan ? dtFecha(d.inicio_plan) : '—') + ' → ' + (d.fin_plan ? dtFecha(d.fin_plan) : '—') : '';
   const motivo = (m) => m === 'intercambio' ? 'por un intercambio' : m.startsWith('commit ') ? 'por el ' + m : m;
-  const ICONOS = { creada: 'fa-plus', estado: 'fa-arrow-right', asignados: 'fa-user-group', intercambio: 'fa-right-left', colaborador: 'fa-user-plus', participacion: 'fa-handshake', validacion: 'fa-clipboard-check',
+  const ICONOS = { creada: 'fa-plus', estado: 'fa-arrow-right', asignados: 'fa-user-group', intercambio: 'fa-right-left', traspaso: 'fa-people-arrows', colaborador: 'fa-user-plus', participacion: 'fa-handshake', validacion: 'fa-clipboard-check',
                    fechas: 'fa-calendar', prioridad: 'fa-flag', titulo: 'fa-pen' };
   cajas.historia.innerHTML = '<div class="dt-plazos">' + plazo('Planificada', plan, 'sin fechas') + plazo('Empezó', dtFecha(d.inicio_real), 'todavía no')
     + plazo('Terminó', dtFecha(d.fin_real), 'todavía no') + '</div>'
@@ -5817,3 +5830,105 @@ document.addEventListener('change', (e) => {
     if (window.MC && MC.toast) MC.toast('Tiene que estar en al menos un equipo.', 'warning', 3000);
   }
 });
+
+/* Traspasar tareas (lib/tasks/Traspaso.php): en el tablero se elige de quién y se pintan sus
+   tareas abiertas; en la ficha de la persona ya vienen por proyecto. Cada grupo con algo
+   marcado necesita a quién; el botón dice cuántas se van a pasar. */
+(function () {
+  const CHECK = '<svg class="mc-draw-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const marcar = (inp, v) => {
+    inp.checked = v;
+    const l = inp.closest('.mc-check');
+    if (!l) return;
+    l.classList.toggle('is-checked', v);
+    const caja = l.querySelector('.mc-check__box');
+    if (caja) caja.innerHTML = v ? CHECK : '';
+  };
+  const casilla = (t) => '<label class="mc-check is-checked"><input type="checkbox" class="mc-sr-only" name="tareas[]" value="' + t.id + '" checked>'
+    + '<span class="mc-check__box" aria-hidden="true">' + CHECK + '</span><span class="mc-check__text">'
+    + '<span class="mc-check__label"><em>#' + t.id + '</em>' + esc(t.titulo) + '</span>'
+    + '<span class="mc-check__desc">' + [esc(t.estado), t.fin ? 'vence ' + esc(t.fin) : 'sin fecha límite', t.con > 0 ? 'la lleva con ' + t.con + (t.con === 1 ? ' persona más' : ' personas más') : '', t.suelta ? 'hoy no la tiene nadie' : ''].filter(Boolean).join(' · ') + '</span>'
+    + '</span></label>';
+
+  document.querySelectorAll('form[data-traspaso]').forEach((f) => {
+    let datos = {};
+    try { datos = JSON.parse(f.dataset.traspaso || '{}'); } catch (e) { datos = {}; }
+    const deSel = f.querySelector('[data-tr-de]');
+    const ok = f.querySelector('[data-tr-ok]');
+    const okTxt = ok ? ok.querySelector('.mc-btn__label') : null;
+
+    const actualizar = () => {
+      let n = 0, falta = false;
+      f.querySelectorAll('[data-tr-grupo]').forEach((g) => {
+        const marcadas = g.querySelectorAll('input[type="checkbox"]:checked').length;
+        const a = g.querySelector('[data-tr-a]') || f.querySelector('[data-tr-a]');   // en el tablero va arriba, fuera del grupo
+        const sinA = marcadas > 0 && a && !a.value;
+        g.classList.toggle('is-falta', sinA);
+        if (sinA) falta = true;
+        n += marcadas;
+        const cuenta = g.querySelector('[data-tr-cuenta]');
+        if (cuenta) cuenta.textContent = marcadas + ' de ' + g.querySelectorAll('input[type="checkbox"]').length;
+        const todas = g.querySelector('[data-tr-todas]');
+        if (todas) todas.textContent = marcadas === g.querySelectorAll('input[type="checkbox"]').length ? 'Ninguna' : 'Todas';
+      });
+      f.classList.toggle('is-falta-a', falta);
+      f.dataset.trFalta = falta ? '1' : '';
+      if (!falta) f.querySelector('[data-tr-falta-msg]')?.setAttribute('hidden', '');
+      if (ok) ok.disabled = !n;   // si falta a quién, lo dice al intentar (no un botón apagado sin explicación)
+      if (okTxt) okTxt.textContent = n ? 'Traspasar ' + n : 'Traspasar';
+    };
+
+    // Tablero: al elegir de quién, sus tareas; y esa persona no puede ser quien recibe
+    const pintar = () => {
+      if (!deSel) return;
+      const mid = deSel.value;
+      const g = f.querySelector('[data-tr-grupo]');
+      const caja = f.querySelector('[data-tr-items]');
+      const ts = mid !== '' ? (datos[mid] || []) : [];
+      if (g) g.hidden = mid === '';
+      f.querySelector('[data-tr-elige]')?.toggleAttribute('hidden', mid !== '');
+      if (caja) caja.innerHTML = ts.length ? ts.map(casilla).join('') : '<p class="tr-vacio">No tiene tareas abiertas aquí.</p>';
+      f.querySelectorAll('[data-tr-a]').forEach((a) => {
+        let quitada = false;
+        [...a.options].forEach((o) => {
+          const misma = mid !== '' && mid !== '0' && (o.value === mid || o.value.startsWith(mid + ':'));
+          o.disabled = misma;
+          if (misma && o.selected) { o.selected = false; quitada = true; }
+        });
+        if (quitada) { a.value = ''; a.dispatchEvent(new Event('ms-sync')); }
+      });
+      actualizar();
+    };
+    deSel?.addEventListener('change', pintar);
+
+    f.addEventListener('change', (e) => { if (e.target !== deSel) actualizar(); });
+    f.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tr-todas]');
+      if (!b) return;
+      const g = b.closest('[data-tr-grupo]');
+      const cajas = [...g.querySelectorAll('input[type="checkbox"]')];
+      const todas = cajas.every((c) => c.checked);
+      cajas.forEach((c) => marcar(c, !todas));
+      actualizar();
+    });
+    f.addEventListener('submit', (e) => {
+      if (ok && ok.disabled) { e.preventDefault(); return; }
+      if (f.dataset.trFalta) {
+        e.preventDefault();
+        f.classList.add('is-intento');
+        const sinA = f.querySelector('.tr-grupo.is-falta [data-tr-a]') || f.querySelector('.tr-par__a [data-tr-a]');
+        sinA?.closest('.ms')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        // Dentro del modal: un toast quedaría detrás del fondo del diálogo
+        const msg = f.querySelector('[data-tr-falta-msg]');
+        if (msg) {
+          msg.textContent = f.querySelectorAll('[data-tr-grupo]').length > 1 ? 'Elige a quién pasa cada grupo marcado (los resaltados).' : 'Elige a quién se las pasas.';
+          msg.hidden = false;
+        }
+        return;
+      }
+      if (ok) { ok.disabled = true; if (okTxt) okTxt.textContent = 'Traspasando…'; }
+    });
+    pintar();
+    actualizar();
+  });
+})();

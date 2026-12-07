@@ -56,6 +56,16 @@ foreach ((array)($t['historial'] ?? []) as $h) {
                        'texto' => 'Sumó a ' . $nombres($nuevos) . ' para que le ayude' . ($paraQue !== '' ? ': «' . mb_substr($paraQue, 0, 200) . '»' : '')];
         continue;
     }
+    // Traspaso (actions.php → tareas_traspasar): quien la tenía salió y otra persona tomó su lugar
+    if (str_starts_with($motivo, 'traspaso') && ($h['tipo'] ?? '') === 'asignados') {
+        $salenT  = array_diff(array_map('intval', (array)$h['de']), array_map('intval', (array)$h['a']));
+        $entranT = array_diff(array_map('intval', (array)$h['a']), array_map('intval', (array)$h['de']));
+        $porQueT = trim((string)substr($motivo, strlen('traspaso|')));
+        $historia[] = ['t' => (string)($h['t'] ?? ''), 'tipo' => 'traspaso', 'por' => $nombre((int)($h['por'] ?? 0)), 'motivo' => '',
+                       'texto' => 'Se la traspasaron' . ($salenT ? ' de ' . $nombres($salenT) : '') . ($entranT ? ' a ' . $nombres($entranT) : '')
+                           . ($porQueT !== '' ? ': «' . mb_substr($porQueT, 0, 200) . '»' : '')];
+        continue;
+    }
     $texto = match ($h['tipo'] ?? '') {
         'estado'    => 'Pasó de «' . $etiqueta((string)$h['de']) . '» a «' . $etiqueta((string)$h['a']) . '»',
         'asignados' => (function () use ($h, $nombres) {

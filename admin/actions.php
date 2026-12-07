@@ -68,6 +68,8 @@ $accionesDeCualquiera = [
     // puedeGestionar por dentro; un lector queda fuera igual).
     'reunion_crear', 'reunion_editar', 'reunion_eliminar', 'reunion_choque', 'reunion_agenda',
     'intercambio_crear', 'intercambio_responder', 'intercambio_cancelar',
+    // Traspasar las tareas de alguien a otra persona: dentro, puedeGestionarTareas por tarea (reqs, solo admin)
+    'tareas_traspasar',
     // El horario de reuniones fijas lo escribe quien lleva cada proyecto (su
     // Scrum Master o su PO); dentro se comprueba con puedeHorarioDelProyecto().
     'rfija_crear', 'rfija_editar', 'rfija_eliminar',
@@ -320,14 +322,15 @@ function fechasRequerimiento(array $post): array
  * se quita a la gente de un equipo, deja de salir allá. Los que se sumaron con «Pedir ayuda» desde
  * otro equipo también cuentan. A quien lleva cada equipo que entra (PO, SM y relevos) le llega el aviso.
  */
-function compartirTareaPorResponsables(int $tid, mixed $entrada, TareaRepo $tareas, ProyectoRepo $proyectos, MiembroRepo $miembros): string
+function compartirTareaPorResponsables(int $tid, mixed $entrada, TareaRepo $tareas, ProyectoRepo $proyectos, MiembroRepo $miembros, bool $avisar = true): string
 {
     $t = $tareas->buscar($tid);
     if (!$t) return '';
     $propio = (int)$t['proyecto_id'];
     $asig = TareaRepo::asignadosDe($t);
     $antes = TareaRepo::compartidaCon($t);
-    $genteDe = fn(array $p) => ($l = ProyectoRepo::miembrosDe($p)) === null ? null : array_merge($l, [ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p)]);
+    // Su gente: el equipo, su SM y su PO (con sus relevos), lo mismo que ofrece el selector
+    $genteDe = fn(array $p) => ($l = ProyectoRepo::miembrosDe($p)) === null ? null : array_merge($l, [ProyectoRepo::scrumDe($p), ProyectoRepo::smRelevoDe($p), ProyectoRepo::poDe($p), (int)($p['po_relevo'] ?? 0)]);
     $equiposDe = [];
     foreach ((array)$entrada as $v) {
         if (!preg_match('/^(\d+):(\d+)$/', (string)$v, $mm)) continue;
@@ -354,7 +357,8 @@ function compartirTareaPorResponsables(int $tid, mixed $entrada, TareaRepo $tare
     $yo = (int)(Auth::usuario()['id'] ?? 0);
     $yoNom = (string)(Auth::usuario()['nombre'] ?? 'Alguien');
     $deProy = $nombreP($propio);
-    foreach ($entran as $pid) {
+    // $avisar = false: quien llama manda un solo aviso por varias tareas (el traspaso)
+    foreach ($avisar ? $entran : [] as $pid) {
         $p = $proyectos->buscar($pid) ?? [];
         $suyos = array_keys(array_filter($equiposDe, fn($x) => $x === $pid));
         $nombres = array_values(array_filter(array_map(fn($m) => (string)($miembros->buscar($m)['nombre'] ?? ''), $suyos)));
@@ -2407,6 +2411,142 @@ switch ($accion) {
         }
         $inter->actualizar((int)$x['id'], ['estado' => 'cancelado', 'resuelto_en' => date('Y-m-d H:i')]);
         redirigir($volver, 'Propuesta retirada.');
+
+    case 'tareas_traspasar':
+        // Traspaso (lib/tasks/Traspaso.php): las tareas abiertas de una persona (se fue, cambió de
+        // área o no da abasto) pasan a otra, que toma su lugar; quien las tenía SALE de la tarea
+        // (no es «Pedir ayuda»). Cada tarea la traspasa quien lleva su proyecto (PO, SM o admin);
+        // los requerimientos sueltos, solo el admin. Queda en la historia de cada una.
+        require_once __DIR__ . '/lib/tasks/Traspaso.php';
+        $volverTr = volverAqui('index.php');
+        $yoTr     = (int)(Auth::usuario()['id'] ?? 0);
+        $deTr     = (int)($_POST['de'] ?? 0);              // 0 = las que no tienen responsable
+        $mDeTr    = $deTr > 0 ? $miembros->buscar($deTr) : null;
+        if ($deTr > 0 && !$mDeTr) redirigir($volverTr, 'Esa persona ya no existe.', 'error');
+        $motivoTr = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST['motivo'] ?? ''))), 0, 200);
+        $destTr   = (array)($_POST['a_proy'] ?? []);       // proyecto => «persona» o «persona:otro proyecto»
+        // Las que soltó al darse de baja y nadie tomó también son «suyas» para pasarlas
+        $soltadasTr = $mDeTr && MiembroRepo::deBaja($mDeTr) ? array_map('intval', (array)($mDeTr['baja_tareas'] ?? [])) : [];
+        $finalesTr = Catalogo::estadosFinales();
+        $pasadasTr = $avisosTr = $entranTr = [];
+        $saltadasTr = $sinPermisoTr = 0;
+        foreach (array_unique(array_map('intval', (array)($_POST['tareas'] ?? []))) as $tidTr) {
+            $tTr = $tareas->buscar($tidTr);
+            if ($tTr && !puedeGestionarTareas((int)$tTr['proyecto_id'])) { $sinPermisoTr++; continue; }
+            if (!$tTr || in_array($tTr['estado'] ?? '', $finalesTr, true)) { $saltadasTr++; continue; }
+            $pidTr  = (int)$tTr['proyecto_id'];
+            $asigTr = TareaRepo::asignadosDe($tTr);
+            $esSuya = $deTr > 0 ? (in_array($deTr, $asigTr, true) || (!$asigTr && in_array($tidTr, $soltadasTr, true))) : !$asigTr;
+            $valTr  = trim((string)($destTr[$pidTr] ?? ''));
+            if (!$esSuya || !preg_match('/^(\d+)(?::(\d+))?$/', $valTr, $mmTr)) { $saltadasTr++; continue; }
+            $aTr = (int)$mmTr[1];
+            if ($aTr === $deTr || !Traspaso::activo($miembros->buscar($aTr))) { $saltadasTr++; continue; }
+            // Toma su lugar en la lista (si era el principal, el nuevo pasa a serlo)
+            $nuevosTr = [];
+            foreach ($asigTr as $x) {
+                $y = $x === $deTr ? $aTr : $x;
+                if (!in_array($y, $nuevosTr, true)) $nuevosTr[] = $y;
+            }
+            if (!in_array($aTr, $nuevosTr, true)) $nuevosTr[] = $aTr;
+            $colTr = (array)($tTr['colaboradores'] ?? []);
+            unset($colTr[$deTr]);
+            TareaRepo::$motivo = 'traspaso' . ($motivoTr !== '' ? '|' . $motivoTr : '');   // tarea_traza.php lo cuenta como traspaso
+            $tareas->actualizar($tidTr, TareaRepo::camposAsignado(['asignados' => $nuevosTr]) + ['colaboradores' => $colTr]);
+            TareaRepo::$motivo = '';
+            // Alguien de otro equipo: la tarea sale también en su tablero (y deja el de quien salió).
+            // A quienes llevan ese equipo se les avisa una sola vez al final, no por cada tarea.
+            $compAntes = TareaRepo::compartidaCon($tTr);
+            $avTr = trim(compartirTareaPorResponsables($tidTr, isset($mmTr[2]) ? [$valTr] : [], $tareas, $proyectos, $miembros, false));
+            if ($avTr !== '') $avisosTr[$avTr] = true;
+            foreach (array_diff(TareaRepo::compartidaCon($tareas->buscar($tidTr) ?? []), $compAntes) as $pidE) $entranTr[(int)$pidE][] = $tTr;
+            $pasadasTr[$aTr][] = $tTr;
+        }
+
+        // Requerimientos sueltos (solo el admin, desde la ficha de la persona)
+        $reqsTr = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['reqs'] ?? [])))));
+        $reqPasadosTr = [];
+        $aReqTr = (int)($_POST['a_req'] ?? 0);
+        $mAReqTr = $aReqTr > 0 ? $miembros->buscar($aReqTr) : null;
+        if ($reqsTr && !esAdmin()) {
+            $sinPermisoTr += count($reqsTr);
+            $reqsTr = [];
+        }
+        if ($reqsTr && ($deTr <= 0 || !Traspaso::activo($mAReqTr) || $aReqTr === $deTr)) {
+            $saltadasTr += count($reqsTr);
+            $reqsTr = [];
+        }
+        $reqRepoTr = new RequerimientoRepo();
+        foreach ($reqsTr as $ridTr) {
+            $rTr = $reqRepoTr->buscar($ridTr);
+            if (!$rTr || RequerimientoRepo::cerrado($rTr) || !RequerimientoRepo::tieneAsignado($rTr, $deTr)) { $saltadasTr++; continue; }
+            $nuevosR = [];
+            foreach (RequerimientoRepo::asignadosDe($rTr) as $x) {
+                $y = $x === $deTr ? $aReqTr : $x;
+                if (!in_array($y, $nuevosR, true)) $nuevosR[] = $y;
+            }
+            $colR = (array)($rTr['colaboradores'] ?? []);
+            unset($colR[$deTr]);
+            $reqRepoTr->actualizar($ridTr, ['asignados' => $nuevosR, 'asignado_a' => 0, 'colaboradores' => $colR]);
+            $reqRepoTr->anotar($ridTr, $yoTr, 'Se lo traspasaron de ' . $mDeTr['nombre'] . ' a ' . $mAReqTr['nombre'] . ($motivoTr !== '' ? ': «' . $motivoTr . '»' : '') . '.');
+            $reqPasadosTr[] = $rTr;
+        }
+
+        $nTr = array_sum(array_map('count', $pasadasTr));
+        $nRTr = count($reqPasadosTr);
+        if (!$nTr && !$nRTr) {
+            redirigir($volverTr, $sinPermisoTr && !$saltadasTr ? 'No se traspasó nada: las tareas las traspasa quien lleva su proyecto (su PO, su Scrum Master o el administrador), y los requerimientos sueltos, el administrador.'
+                : ($saltadasTr ? 'No se traspasó nada: esas tareas ya cambiaron (se cerraron o ya no son suyas). Recarga y vuelve a intentarlo.'
+                               : 'No se traspasó nada: elige las tareas y a quién se las pasas.'), 'error');
+        }
+
+        // Avisos: a quien recibe (con qué y por qué) y a quien las tenía, si sigue en el equipo
+        $yoNomTr  = (string)(Auth::usuario()['nombre'] ?? 'Alguien');
+        $deNomTr  = $mDeTr ? (string)$mDeTr['nombre'] : '';
+        $primer   = fn(string $n) => explode(' ', trim($n))[0];
+        $porQueTr = $motivoTr !== '' ? ' Motivo: ' . $motivoTr . '.' : '';
+        $muestra  = fn(array $l, string $pre) => implode(', ', array_map(fn($x) => $pre . $x['id'] . ' «' . $x['titulo'] . '»', array_slice($l, 0, 3)))
+                    . (count($l) > 3 ? ' y ' . (count($l) - 3) . ' más' : '');
+        foreach ($pasadasTr as $aTr => $listaTr) {
+            $n = count($listaTr);
+            $pidsTr = array_values(array_unique(array_map(fn($x) => (int)$x['proyecto_id'], $listaTr)));
+            avisoPanel([$aTr], 'tarea', ($n === 1 ? 'Te pasaron una tarea' : 'Te pasaron ' . $n . ' tareas') . ($deNomTr !== '' ? ' de ' . $primer($deNomTr) : ''),
+                $yoNomTr . ' te ' . ($n === 1 ? 'la' : 'las') . ' traspasó: ' . $muestra($listaTr, '#') . '.' . $porQueTr,
+                count($pidsTr) === 1 ? 'proyecto.php?id=' . $pidsTr[0] . ($n === 1 ? '&tarea=' . (int)$listaTr[0]['id'] : '') : 'index.php');
+        }
+        // Quienes llevan el equipo de quien las recibe (si es de otro): ahora salen también en su tablero
+        foreach ($entranTr as $pidE => $listaE) {
+            $pE = $proyectos->buscar($pidE) ?? [];
+            $llevanE = array_values(array_diff(array_unique(array_filter([ProyectoRepo::poDe($pE), ProyectoRepo::scrumDe($pE), ProyectoRepo::smRelevoDe($pE), (int)($pE['po_relevo'] ?? 0)])),
+                                               array_merge(array_keys($pasadasTr), [$yoTr])));
+            $nE = count($listaE);
+            $deProyE = (string)($proyectos->buscar((int)$listaE[0]['proyecto_id'])['nombre'] ?? 'otro equipo');
+            if ($llevanE) avisoPanel($llevanE, 'tarea', 'Tu equipo recibe ' . ($nE === 1 ? 'una tarea' : $nE . ' tareas') . ' de ' . $deProyE,
+                $yoNomTr . ' se ' . ($nE === 1 ? 'la' : 'las') . ' traspasó a alguien de tu equipo: ' . $muestra($listaE, '#') . '. ' . ($nE === 1 ? 'Sale' : 'Salen') . ' también en el tablero de ' . ($pE['nombre'] ?? 'tu equipo') . '.' . $porQueTr,
+                'proyecto.php?id=' . $pidE . ($nE === 1 ? '&tarea=' . (int)$listaE[0]['id'] : ''));
+        }
+        if ($reqPasadosTr) {
+            avisoPanel([$aReqTr], 'requerimiento', ($nRTr === 1 ? 'Te pasaron un requerimiento' : 'Te pasaron ' . $nRTr . ' requerimientos') . ' de ' . $primer($deNomTr),
+                $yoNomTr . ' te ' . ($nRTr === 1 ? 'lo' : 'los') . ' traspasó: ' . $muestra($reqPasadosTr, 'R') . '.' . $porQueTr, 'bandeja.php');
+        }
+        if ($mDeTr && Traspaso::activo($mDeTr)) {
+            $quienes = array_map(fn($mid) => $primer((string)($miembros->buscar((int)$mid)['nombre'] ?? '')), array_keys($pasadasTr + ($reqPasadosTr ? [$aReqTr => 1] : [])));
+            avisoPanel([$deTr], 'tarea', 'Tus pendientes pasaron a ' . implode(' y ', array_filter($quienes)),
+                $yoNomTr . ' traspasó ' . implode(' y ', array_filter([$nTr ? $nTr . ($nTr === 1 ? ' tarea' : ' tareas') : '', $nRTr ? $nRTr . ($nRTr === 1 ? ' requerimiento' : ' requerimientos') : ''])) . '.' . $porQueTr, 'index.php');
+        }
+
+        $partesTr = [];
+        foreach ($pasadasTr as $aTr => $listaTr) {
+            $partesTr[] = count($listaTr) . (count($listaTr) === 1 ? ' tarea a ' : ' tareas a ') . $primer((string)($miembros->buscar((int)$aTr)['nombre'] ?? ''));
+        }
+        if ($nRTr) $partesTr[] = $nRTr . ($nRTr === 1 ? ' requerimiento a ' : ' requerimientos a ') . $primer((string)$mAReqTr['nombre']);
+        $ultimo = array_pop($partesTr);
+        $verboTr = $nTr + $nRTr === 1 ? 'pasó ' : 'pasaron ';
+        redirigir($volverTr, 'Listo: ' . ($deNomTr !== '' ? 'de ' . $primer($deNomTr) . ' ' . $verboTr : $verboTr)
+            . ($partesTr ? implode(', ', $partesTr) . ' y ' : '') . $ultimo . '. Ya les llegó el aviso.'
+            . ($avisosTr ? ' ' . implode(' ', array_keys($avisosTr)) : '')
+            . ($saltadasTr ? ' ' . $saltadasTr . ($saltadasTr === 1 ? ' no se pudo pasar: ya estaba cerrada o ya no era suya.' : ' no se pudieron pasar: ya estaban cerradas o ya no eran suyas.') : '')
+            . ($sinPermisoTr ? ' ' . $sinPermisoTr . ($sinPermisoTr === 1 ? ' no es' : ' no son') . ' de un proyecto que lleves.' : ''),
+            $saltadasTr || $sinPermisoTr ? 'warning' : 'success');
 
     /* ---------- Mi perfil (cada quien edita lo suyo) ---------- */
 

@@ -225,7 +225,7 @@ if ($puedeTareas) {
     foreach ($proyectosRepo->todos() as $pO) {
         if ((int)$pO['id'] === $id || ($pO['estado'] ?? 'activo') === 'completado' || ($listaO = ProyectoRepo::miembrosDe($pO)) === null) continue;
         $genteO = [];
-        foreach (array_merge($listaO, [ProyectoRepo::scrumDe($pO), ProyectoRepo::smRelevoDe($pO)]) as $midO) {
+        foreach (array_merge($listaO, [ProyectoRepo::scrumDe($pO), ProyectoRepo::smRelevoDe($pO), ProyectoRepo::poDe($pO), (int)($pO['po_relevo'] ?? 0)]) as $midO) {
             if ($midO > 0 && isset($miembros[$midO]) && !isset($delProyecto[$midO])) $genteO[(int)$midO] = (string)$miembros[$midO]['nombre'];
         }
         if (!$genteO) continue;
@@ -636,6 +636,19 @@ foreach ($tareasDeOtros as $t) {
 }
 $puedeIntercambiar = $opcionesMisTareas !== [] && $opcionesOtrasTareas !== [];
 
+// Traspasar tareas (PO, SM o admin): las abiertas de alguien que se fue, cambió de área o no da
+// abasto pasan a otra persona, que toma su lugar (lib/tasks/Traspaso.php; lo guarda tareas_traspasar).
+// Por persona, sus tareas abiertas de ESTE proyecto: también las de quien ya no está y, en 0, las sin responsable.
+$traspasoDatos = [];
+if ($puedeTareas && !$esSupervisor && !$verComo) {
+    require_once __DIR__ . '/lib/tasks/Traspaso.php';
+    $traspasoDatos = Traspaso::abiertasPorPersona($tareasTodas, $miembros, $id);
+    uksort($traspasoDatos, function ($x, $y) use ($miembros) {
+        $rango = fn($k) => $k === 0 ? 2 : (Traspaso::activo($miembros[$k] ?? null) ? 0 : 1);   // activos, los que se fueron, sin responsable
+        return [$rango($x), (string)($miembros[$x]['nombre'] ?? '')] <=> [$rango($y), (string)($miembros[$y]['nombre'] ?? '')];
+    });
+}
+
 // Reuniones (Zoom)
 $reunionesRepo = new ReunionRepo();
 $reuniones     = $reunionesRepo->delProyecto($id);
@@ -1000,6 +1013,7 @@ if ($conSprints) {
         // el release del equipo, las archivadas, las descargas para Claude y avisar
         $accRapidas = [];
         if ($puedeIntercambiar) $accRapidas[] = ['texto' => 'Proponer intercambio', 'icono' => 'fa-right-left', 'attrs' => 'data-rad-dlg="dlg-intercambio"'];
+        if ($traspasoDatos) $accRapidas[] = ['texto' => 'Traspasar tareas', 'icono' => 'fa-people-arrows', 'attrs' => 'data-rad-dlg="dlg-traspaso"'];
         $accRapidas[] = ['texto' => 'Intercambios' . ($intercambios ? ' (' . count($intercambios) . ')' : ''), 'icono' => 'fa-clock-rotate-left', 'attrs' => 'data-rad-vista="intercambios"'];
         if ($nArchivadas > 0 && !in_array($fEstado, $finales, true)) {
             $accRapidas[] = $verArchivadas
@@ -1832,6 +1846,58 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
     <?php endif; ?>
   </section>
 </div>
+
+<?php if ($traspasoDatos): ?>
+<!-- Modal: traspasar tareas de una persona a otra (Acciones rápidas) -->
+<dialog class="ds-modal dlg-traspaso" id="dlg-traspaso" aria-labelledby="dlg-traspaso-t">
+  <form method="post" action="actions.php" class="ds" data-traspaso="<?= e(json_encode($traspasoDatos, JSON_UNESCAPED_UNICODE)) ?>">
+    <input type="hidden" name="accion" value="tareas_traspasar">
+    <input type="hidden" name="volver" value="proyecto.php?id=<?= $id ?>">
+    <header class="ds-modal__head">
+      <span class="mc-tile mc-tile--sm mc-tile--azul"><i class="fa-solid fa-people-arrows"></i></span>
+      <div><h2 class="ds-modal__title" id="dlg-traspaso-t">Traspasar tareas</h2>
+        <p class="ds-modal__sub">Para cuando alguien se va, cambia de área o no da abasto: sale de la tarea y la otra persona toma su lugar.</p></div>
+      <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
+    </header>
+    <div class="ds-modal__body">
+      <div class="tr-par">
+        <div class="campo"><span>¿De quién son?</span>
+          <select name="de" class="select-meca" data-tr-de data-ms-ancho="320">
+            <option value="" hidden>Elige a la persona…</option>
+            <?php foreach ($traspasoDatos as $midT => $lT):
+                $nT = count($lT) . (count($lT) === 1 ? ' abierta' : ' abiertas');
+                if ($midT === 0): ?>
+            <option value="0" data-icono="fa-user-slash">Sin responsable · <?= $nT ?></option>
+            <?php elseif (isset($miembros[$midT])): ?>
+            <?= Traspaso::opcion($miembros[$midT], (string)$midT, $miembros[$midT]['nombre'] . (Traspaso::activo($miembros[$midT]) ? '' : ' (ya no está)') . ' · ' . $nT) ?>
+            <?php endif; endforeach; ?>
+          </select>
+        </div>
+        <span class="tr-par__flecha" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
+        <div class="campo tr-par__a"><span>¿A quién se las pasas?</span>
+          <?= Traspaso::selectReceptor('a_proy[' . $id . ']', $proyecto, $miembros, $proyectosRepo->todos(), $delProyecto) ?>
+        </div>
+      </div>
+      <p class="tr-vacio" data-tr-elige>Elige a la persona para ver sus tareas abiertas en <?= e((string)$proyecto['nombre']) ?>.</p>
+      <section class="tr-grupo" data-tr-grupo hidden style="--eq:<?= e($color) ?>">
+        <header class="tr-grupo__cab">
+          <span class="tr-grupo__nombre">Tareas abiertas <small data-tr-cuenta></small></span>
+          <button type="button" class="tr-marcar" data-tr-todas>Ninguna</button>
+        </header>
+        <div class="tr-items" data-tr-items></div>
+      </section>
+      <label class="campo"><span>Motivo <small class="ds-opcional">(opcional)</small></span>
+        <input class="input-meca" name="motivo" maxlength="200" placeholder="Ej. Se fue de la empresa · Cambió de área"></label>
+      <p class="tr-nota"><i class="fa-solid fa-circle-info"></i> Queda en la historia de cada tarea y les llega un aviso a quien las recibe y a quien las tenía. Las terminadas no se tocan.</p>
+    </div>
+    <footer class="ds-modal__foot">
+      <p class="tr-falta" data-tr-falta-msg role="alert" hidden></p>
+      <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
+      <button class="mc-btn mc-btn--primary mc-btn--md" data-tr-ok disabled><i class="fa-solid fa-people-arrows"></i><span class="mc-btn__label">Traspasar</span></button>
+    </footer>
+  </form>
+</dialog>
+<?php endif; ?>
 
 <?php if ($puedeIntercambiar): ?>
 <!-- Modal: proponer intercambio -->
@@ -2799,7 +2865,7 @@ function depPicker(): void { ?>
     <div class="dt-info">
     <div class="dt-chips"></div>
     <span class="dt-restante" hidden></span>
-    <div class="dt-carga" hidden></div>
+    <details class="dt-carga" hidden></details>
     <div class="dt-desc rt-render"></div>
     <dl class="dt-datos">
       <div><dt><i class="fa-solid fa-user"></i> Responsables</dt><dd class="dt-asignados"></dd></div>

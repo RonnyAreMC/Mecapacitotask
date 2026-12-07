@@ -86,6 +86,23 @@ $reqAbiertos = $reqTotal - $reqCerrados;
 $reqVencidos = count(array_filter($susReqs, fn($r) => RequerimientoRepo::vencido($r)));
 $reqCumpl    = $reqTotal ? (int)round($reqCerrados * 100 / $reqTotal) : null;
 
+/* ---------- Traspasar sus tareas (solo el admin) ----------
+   Lo abierto que lleva (o que soltó al irse y nadie tomó), por proyecto, y sus
+   requerimientos sueltos abiertos: cada grupo pasa a quien se elija (lib/tasks/Traspaso.php). */
+$trGrupos = $trReqs = [];
+$trProyectos = [];
+if (esAdmin()) {
+    require_once __DIR__ . '/lib/tasks/Traspaso.php';
+    $mapaTr = $miembrosRepo->mapa();
+    foreach ((new ProyectoRepo())->todos() as $pTr) $trProyectos[(int)$pTr['id']] = $pTr;
+    foreach (Traspaso::abiertasPorPersona($tareasRepo->todas(), $mapaTr)[$id] ?? [] as $tTr) {
+        if (isset($trProyectos[$tTr['pid']])) $trGrupos[$tTr['pid']][] = $tTr;
+    }
+    uksort($trGrupos, fn($x, $y) => strnatcasecmp((string)$trProyectos[$x]['nombre'], (string)$trProyectos[$y]['nombre']));
+    $trReqs = array_values(array_filter($susReqs, fn($r) => !RequerimientoRepo::cerrado($r)));
+}
+$hayTraspaso = $trGrupos || $trReqs;
+
 // Reparto por institución, con el color propio de cada una
 $instRepo   = new InstitucionRepo();
 $instMapaC  = $instRepo->mapa();
@@ -220,6 +237,10 @@ $copiar = fn(string $v, string $tip) => '<button type="button" class="btn-copiar
           'color' => $m['color'] ?? 0, 'foto' => $m['foto'] ?? '', 'equipo' => $eq, 'equipos' => MiembroRepo::equiposDe($m),
           'pasante' => MiembroRepo::esPasante($m), 'pasante_hasta' => (string)($m['pasante_hasta'] ?? ''),
       ], JSON_UNESCAPED_UNICODE)) ?>'><?= UI::icono('ds-editar') ?></button>
+    <?php if ($hayTraspaso): ?>
+    <button type="button" class="rs-boton rs-boton--icono solo-admin" aria-label="Traspasar sus tareas" data-ds-tip="Traspasar sus tareas a otra persona"
+            onclick="document.getElementById('dlg-traspaso').showModal()"><i class="fa-solid fa-people-arrows"></i></button>
+    <?php endif; ?>
     <?php if ($deBaja): ?>
     <form method="post" action="actions.php" class="inline-form solo-admin"
           data-confirmar="<?= e($m['nombre']) ?> vuelve al equipo: puede entrar otra vez al panel y regresa a los proyectos de los que salió."
@@ -451,6 +472,10 @@ $copiar = fn(string $v, string $tip) => '<button type="button" class="btn-copiar
       <label class="campo"><span>Motivo <small>(opcional)</small></span>
         <input class="input-meca" name="motivo" maxlength="200" placeholder="Ej. Terminó su pasantía"
                value="<?= MiembroRepo::esPasante($m) && MiembroRepo::diasPasantia($m) !== null && MiembroRepo::diasPasantia($m) < 0 ? 'Terminó su pasantía' : '' ?>"></label>
+      <?php if ($hayTraspaso): ?>
+      <p class="mb-baja-traspaso"><i class="fa-solid fa-people-arrows"></i> ¿Alguien seguirá con su trabajo?
+        <button type="button" class="tr-marcar" onclick="this.closest('dialog').close(); document.getElementById('dlg-traspaso').showModal()">Traspasa sus tareas primero</button></p>
+      <?php endif; ?>
       <?php if ($abiertas): ?>
       <?= UI::checkDS('soltar_tareas', true, 'Quitarlo de sus ' . $abiertas . ($abiertas === 1 ? ' tarea sin terminar' : ' tareas sin terminar'),
             'Quedan sin responsable para dárselas a otro. Las terminadas no se tocan.') ?>
@@ -462,6 +487,72 @@ $copiar = fn(string $v, string $tip) => '<button type="button" class="btn-copiar
     <footer class="ds-modal__foot">
       <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
       <button class="mc-btn mc-btn--danger mc-btn--md"><i class="fa-solid fa-user-minus"></i><span class="mc-btn__label">Dar de baja</span></button>
+    </footer>
+  </form>
+</dialog>
+<?php endif; ?>
+<?php if ($hayTraspaso):
+    $nomCorto = explode(' ', trim((string)$m['nombre']))[0];
+    $nTrT = array_sum(array_map('count', $trGrupos)); ?>
+<dialog class="ds-modal dlg-traspaso" id="dlg-traspaso" aria-labelledby="dlg-traspaso-t">
+  <form method="post" action="actions.php" class="ds" data-traspaso="{}">
+    <input type="hidden" name="accion" value="tareas_traspasar">
+    <input type="hidden" name="de" value="<?= $id ?>">
+    <input type="hidden" name="volver" value="colaborador.php?id=<?= $id ?>">
+    <header class="ds-modal__head">
+      <span class="mc-tile mc-tile--sm mc-tile--azul"><i class="fa-solid fa-people-arrows"></i></span>
+      <div><h2 class="ds-modal__title" id="dlg-traspaso-t">Traspasar las tareas de <?= e($nomCorto) ?></h2>
+        <p class="ds-modal__sub"><?= $deBaja ? 'Ya no está en el equipo' : 'Se va, cambia de área o no da abasto' ?>: elige a quién pasa cada grupo. <?= e($nomCorto) ?> sale de esas tareas y la otra persona toma su lugar.</p></div>
+      <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
+    </header>
+    <div class="ds-modal__body">
+      <?php foreach ($trGrupos as $pidTr => $lTr): $pTr = $trProyectos[$pidTr]; ?>
+      <section class="tr-grupo" data-tr-grupo style="--eq:<?= e(ProyectoRepo::colorBase($pTr)) ?>">
+        <header class="tr-grupo__cab">
+          <span class="tr-grupo__nombre"><span class="truncate"><?= e((string)$pTr['nombre']) ?></span> <small data-tr-cuenta></small></span>
+          <button type="button" class="tr-marcar" data-tr-todas>Ninguna</button>
+        </header>
+        <div class="tr-grupo__a"><div class="campo"><span>¿A quién se las pasas?</span>
+          <?= Traspaso::selectReceptor('a_proy[' . $pidTr . ']', $pTr, $mapaTr, array_values($trProyectos)) ?></div></div>
+        <div class="tr-items">
+          <?php foreach ($lTr as $tTr): ?>
+          <?= Traspaso::casilla('tareas[]', (string)$tTr['id'], '#' . $tTr['id'], $tTr['titulo'], Traspaso::detalle($tTr)) ?>
+          <?php endforeach; ?>
+        </div>
+      </section>
+      <?php endforeach; ?>
+      <?php if ($trReqs): ?>
+      <section class="tr-grupo" data-tr-grupo style="--eq:var(--tone-cian-fg, #0E7490)">
+        <header class="tr-grupo__cab">
+          <span class="tr-grupo__nombre"><span class="truncate">Requerimientos sueltos</span> <small data-tr-cuenta></small></span>
+          <button type="button" class="tr-marcar" data-tr-todas>Ninguna</button>
+        </header>
+        <div class="tr-grupo__a"><div class="campo"><span>¿A quién se los pasas?</span>
+          <select name="a_req" class="select-meca" data-tr-a data-ms-ancho="320">
+            <option value="" hidden>Elige a quién…</option>
+            <?php $activosTr = array_filter($mapaTr, fn($x) => Traspaso::activo($x) && (int)$x['id'] !== $id);
+                  uasort($activosTr, fn($x, $y) => strnatcasecmp((string)$x['nombre'], (string)$y['nombre']));
+                  foreach ($activosTr as $xTr) echo Traspaso::opcion($xTr, (string)(int)$xTr['id']); ?>
+          </select></div></div>
+        <div class="tr-items">
+          <?php foreach ($trReqs as $rTr): $finR = RequerimientoRepo::fechaFin($rTr); $conR = count(RequerimientoRepo::asignadosDe($rTr)) - 1; ?>
+          <?= Traspaso::casilla('reqs[]', (string)(int)$rTr['id'], 'R' . (int)$rTr['id'], (string)$rTr['titulo'], implode(' · ', array_filter([
+                  RequerimientoRepo::ESTADOS[RequerimientoRepo::estadoValido($rTr['estado'] ?? '')][0] ?? '',
+                  $finR !== '' ? 'entrega ' . $finR : 'sin fecha de entrega',
+                  $conR > 0 ? 'lo lleva con ' . $conR . ($conR === 1 ? ' persona más' : ' personas más') : '']))) ?>
+          <?php endforeach; ?>
+        </div>
+      </section>
+      <?php endif; ?>
+      <label class="campo"><span>Motivo <small class="ds-opcional">(opcional)</small></span>
+        <input class="input-meca" name="motivo" maxlength="200" placeholder="Ej. Se fue de la empresa · Cambió de área"
+               value="<?= $deBaja ? e(trim((string)($m['baja_motivo'] ?? '')) !== '' ? (string)$m['baja_motivo'] : 'Ya no está en el equipo') : '' ?>"></label>
+      <p class="tr-nota"><i class="fa-solid fa-circle-info"></i> Queda en la historia de cada tarea y les llega un aviso a quienes las reciben<?= $deBaja ? '' : ' y a ' . e($nomCorto) ?>. Desmarca lo que se quede con <?= e($nomCorto) ?>; las terminadas no se tocan.</p>
+    </div>
+    <footer class="ds-modal__foot">
+      <p class="tr-falta" data-tr-falta-msg role="alert" hidden></p>
+      <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
+      <button class="mc-btn mc-btn--primary mc-btn--md" data-tr-ok disabled><i class="fa-solid fa-people-arrows"></i><span class="mc-btn__label">Traspasar</span></button>
     </footer>
   </form>
 </dialog>

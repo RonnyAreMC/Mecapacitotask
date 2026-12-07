@@ -5639,6 +5639,8 @@ html .dlg-meca:not(.dlg-wizard) .dlg-form > footer > :is(.btn-rojo, .btn-peligro
 html .ds-modal__foot { background: transparent; border-top: 0; padding: 8px var(--space-5) var(--space-5); }
 html .ds-modal__foot .mc-btn--ghost { box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--surface); color: var(--ink); }
 html .ds-modal__foot :is(.mc-btn--success, .mc-btn--primary) { background: var(--primary); color: var(--on-primary, #fff); }
+/* Desactivado (falta algo por elegir): que se note, no el azul de siempre */
+html .ds-modal__foot :is(.mc-btn--success, .mc-btn--primary, .mc-btn--danger):disabled { background: var(--surface-sunken); color: var(--ink-disabled); box-shadow: none; cursor: not-allowed; }
 html .ds-modal__head .ds-modal__title { font: 600 1.25rem/1.4 var(--font-sans); }
 
 /* Revisiones de la semana: cada día a lo ancho y sus sesiones en una grilla (sin tarjetas estiradas ni huecos) */
