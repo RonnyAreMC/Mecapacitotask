@@ -280,27 +280,43 @@ if ($puede):
           <small class="campo-ayuda">Cuándo se usa, qué se puede cambiar, qué no, con qué programa se abre y cómo exportarlo.</small></label>
       </section>
 
-      <section class="wz-panel">
-        <div class="campo" data-sin-resumen><span>Archivos</span>
+      <section class="wz-panel dz-paso3" data-wz-sin-foco>
+        <div class="campo" data-sin-resumen><span>Archivos para descargar</span>
           <label class="dz-soltar" data-dz-soltar>
             <input type="file" name="archivos[]" multiple class="mc-sr-only" data-dz-archivos>
-            <?= UI::iconoDS('importar', 24) ?>
-            <b>Arrastra aquí o elige archivos</b>
-            <small>Presentaciones, formatos, imágenes, PSD, AI, videos, fuentes o ZIP · hasta <?= Diseno::MAX_MB ?> MB cada uno</small>
+            <span class="dz-soltar__ico" aria-hidden="true"><?= UI::iconoDS('importar', 22) ?></span>
+            <b>Arrastra tus archivos aquí</b>
+            <small>o <u>elígelos de tu computadora</u></small>
+            <small class="dz-soltar__max">Hasta <?= Diseno::MAX_MB ?> MB cada uno</small>
+            <span class="dz-soltar__tipos" aria-label="Formatos aceptados">
+              <?php foreach (['PPTX', 'PDF', 'PNG', 'JPG', 'SVG', 'PSD', 'AI', 'FIG', 'MP4', 'ZIP'] as $tx): ?><span><?= $tx ?></span><?php endforeach; ?>
+            </span>
           </label>
-          <ul class="dz-subir-lista" data-dz-lista></ul>
+          <ul class="dz-subir-lista" data-dz-lista hidden></ul>
         </div>
-        <div class="campo" data-sin-resumen><span>Portada <small>(opcional: si no, la primera imagen)</small></span>
+
+        <div class="campo" data-sin-resumen><span>Portada de la tarjeta <small>(opcional)</small></span>
           <div class="dz-portada">
-            <img alt="" data-dz-portada-img hidden>
-            <label class="mc-btn mc-btn--ghost mc-btn--md dz-portada__btn"><input type="file" name="portada" accept="image/*" class="mc-sr-only" data-dz-portada>
-              <?= UI::iconoDS('importar', 18) ?><span class="mc-btn__label" data-dz-portada-txt>Elegir imagen</span></label>
-            <span data-dz-portada-quitar hidden><?= UI::checkDS('quitar_portada', false, 'Quitar la portada') ?></span>
+            <label class="dz-portada__marco" for="dz-portada-inp" title="Elegir la portada">
+              <img alt="" data-dz-portada-img hidden>
+              <span class="dz-portada__vacio" data-dz-portada-vacio aria-hidden="true"><?= UI::iconoDS('ver', 22) ?></span>
+            </label>
+            <div class="dz-portada__txt">
+              <b data-dz-portada-nombre>Sin portada</b>
+              <small>JPG o PNG, mejor en 16:9 (1600 × 900). Si no eliges una, se usa la primera imagen de los archivos.</small>
+              <span class="dz-portada__acc">
+                <label class="mc-btn mc-btn--secondary mc-btn--sm" for="dz-portada-inp"><?= UI::iconoDS('importar', 16) ?><span class="mc-btn__label" data-dz-portada-txt>Elegir imagen</span></label>
+                <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm" data-dz-portada-quitar hidden><?= UI::iconoDS('eliminar', 16) ?><span class="mc-btn__label">Quitar</span></button>
+              </span>
+            </div>
+            <input type="file" id="dz-portada-inp" name="portada" accept="image/png,image/jpeg,image/webp,image/gif" class="mc-sr-only" data-dz-portada>
+            <input type="hidden" name="quitar_portada" value="0">
           </div>
         </div>
+
         <div class="campo" data-sin-resumen><span>Enlaces <small>(Figma, Canva, Drive, YouTube…)</small></span>
           <div class="dz-enlaces" data-dz-enlaces></div>
-          <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm dz-enlaces__mas" data-dz-enlace-mas><?= UI::iconoDS('mas', 16) ?><span class="mc-btn__label">Agregar enlace</span></button>
+          <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm dz-enlaces__mas" data-dz-enlace-mas><?= UI::iconoDS('mas', 16) ?><span class="mc-btn__label">Agregar otro enlace</span></button>
           <small class="campo-ayuda">Los videos de YouTube o Drive se ven dentro del panel. En Drive, compártelos con «Cualquier persona con el enlace».</small>
         </div>
         <div class="campo" data-sin-resumen data-dz-avisar><?= UI::checkDS('avisar', false, 'Avisar al equipo', 'Les llega a todos en la campana del panel.') ?></div>
@@ -326,12 +342,21 @@ if ($puede):
 </dialog>
 <template id="tpl-dz-enlace">
   <div class="dz-enlace">
-    <input class="input-meca" name="enlace_texto[]" maxlength="80" placeholder="Qué es (ej. Archivo en Figma)" aria-label="Qué es el enlace">
-    <input class="input-meca" name="enlace_url[]" type="url" maxlength="1000" placeholder="https://…" aria-label="Dirección del enlace">
-    <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-dz-enlace-quitar aria-label="Quitar este enlace" data-ds-tip="Quitar"><?= UI::iconoDS('cerrar', 16) ?></button>
+    <label class="mc-input mc-input--md dz-enlace__url">
+      <span class="dz-enlace__ico" data-dz-enl-ico aria-hidden="true"><?= UI::iconoDS('enlace', 18) ?></span>
+      <input class="mc-input__control" name="enlace_url[]" type="url" inputmode="url" maxlength="1000" spellcheck="false" placeholder="Pega el enlace (https://…)" aria-label="Dirección del enlace">
+    </label>
+    <button type="button" class="mc-iconbtn mc-iconbtn--sm dz-enlace__quitar" data-dz-enlace-quitar aria-label="Quitar este enlace" data-ds-tip="Quitar"><?= UI::iconoDS('eliminar', 16) ?></button>
+    <label class="mc-input mc-input--md dz-enlace__nombre">
+      <span class="dz-enlace__ico dz-enlace__ico--sutil" aria-hidden="true"><?= UI::iconoDS('editar', 16) ?></span>
+      <input class="mc-input__control" name="enlace_texto[]" maxlength="80" placeholder="Nombre que verá el equipo (ej. Archivo en Figma)" aria-label="Nombre del enlace">
+    </label>
+    <small class="dz-enlace__tipo" data-dz-enl-tipo hidden></small>
   </div>
 </template>
-<script>window.DZ_MAX_MB = <?= (int)Diseno::MAX_MB ?>;</script>
+<script>window.DZ_MAX_MB = <?= (int)Diseno::MAX_MB ?>;
+window.DZ_ICONOS = <?= json_encode(['enlace' => UI::iconoDS('enlace', 18), 'video' => UI::iconoDS('play', 18), 'figma' => UI::iconoDS('design-system', 18),
+    'canva' => UI::iconoDS('disenadores', 18), 'drive' => UI::iconoDS('carpeta', 18), 'error' => UI::iconoDS('alerta', 18)], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <?php endif; ?>
 <script src="<?= asset('assets/diseno.js') ?>" defer></script>
 <?php UI::fin(); ?>

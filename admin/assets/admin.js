@@ -820,7 +820,9 @@ const MecaWizard = {
       btnSig?.classList.toggle('wz-oculto', ultimo);
       btnOk?.classList.toggle('wz-oculto', !ultimo);
       if (ultimo) this.resumir(form);
-      const foco = paneles[actual].querySelector('input:not([type=hidden]):not([type=radio]):not([type=color]), textarea');
+      // Un selector de archivos no se enfoca solo (su caja quedaba marcada sin tocarla); data-wz-sin-foco: el paso no enfoca nada
+      const foco = paneles[actual].hasAttribute('data-wz-sin-foco') ? null
+        : paneles[actual].querySelector('input:not([type=hidden]):not([type=radio]):not([type=color]):not([type=file]), textarea');
       if (foco) setTimeout(() => foco.focus({ preventScroll: true }), 60);
     };
 

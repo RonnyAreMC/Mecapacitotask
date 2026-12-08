@@ -53,6 +53,9 @@
   const imgPortada = f.querySelector('[data-dz-portada-img]');
   const txtPortada = f.querySelector('[data-dz-portada-txt]');
   const quitarPortada = f.querySelector('[data-dz-portada-quitar]');
+  const vacioPortada = f.querySelector('[data-dz-portada-vacio]');
+  const nomPortada = f.querySelector('[data-dz-portada-nombre]');
+  const ICONOS = window.DZ_ICONOS || {};
   const subida = f.querySelector('[data-dz-subida]');
   const barra = f.querySelector('[data-dz-barra]');
   const subidaTxt = f.querySelector('[data-dz-subida-txt]');
@@ -100,25 +103,83 @@
     if (nu) { nuevos.splice(+nu.dataset.dzQuitarNuevo, 1); sincInput(); pintarLista(); }
   });
 
-  // Portada: la vista previa de la elegida (o la que ya tiene)
+  // Portada: la vista previa de la elegida o de la que ya tiene; «Quitar» la deja sin portada
+  const pintarPortada = (url, nombre) => {
+    imgPortada.hidden = !url;
+    if (url) imgPortada.src = url; else imgPortada.removeAttribute('src');
+    vacioPortada.hidden = !!url;
+    nomPortada.textContent = nombre || 'Sin portada';
+    txtPortada.textContent = url ? 'Cambiar imagen' : 'Elegir imagen';
+    quitarPortada.hidden = !url;
+  };
   inpPortada.addEventListener('change', () => {
     const fl = inpPortada.files[0];
     if (!fl) return;
-    imgPortada.src = URL.createObjectURL(fl);
-    imgPortada.hidden = false;
-    txtPortada.textContent = 'Cambiar imagen';
+    campo('quitar_portada').value = '0';
+    pintarPortada(URL.createObjectURL(fl), fl.name);
+  });
+  quitarPortada.addEventListener('click', () => {
+    inpPortada.value = '';
+    if (f.dataset.dzPortada) campo('quitar_portada').value = '1';   // la que ya tenía se borra al guardar
+    pintarPortada('', '');
   });
 
-  // Enlaces: una fila por enlace
+  // Enlaces: una tarjeta por enlace. Se reconoce el servicio por la dirección (su ícono a la
+  // izquierda y qué pasará con él) y, si no tiene nombre, se le sugiere uno.
+  const SERVICIOS = [
+    [/(^|\.)(youtube\.com|youtu\.be)$/, 'video', 'YouTube · se verá dentro del panel', 'Video en YouTube'],
+    [/(^|\.)figma\.com$/, 'figma', 'Figma', 'Archivo en Figma'],
+    [/(^|\.)canva\.com$/, 'canva', 'Canva', 'Diseño en Canva'],
+    [/^(drive|docs)\.google\.com$/, 'drive', 'Google Drive', 'Archivo en Drive'],
+  ];
+  const analizarEnlace = (fila) => {
+    const url = fila.querySelector('[name="enlace_url[]"]');
+    const nom = fila.querySelector('[name="enlace_texto[]"]');
+    const ico = fila.querySelector('[data-dz-enl-ico]');
+    const tipo = fila.querySelector('[data-dz-enl-tipo]');
+    const v = url.value.trim();
+    let clase = 'enlace', texto = '', sugerido = '', mal = false;
+    if (v) {
+      let u = null;
+      try { u = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v); } catch (e) { u = null; }
+      if (!u || !/\./.test(u.hostname) || /\s/.test(v) || /^(javascript|data):/i.test(v)) { mal = true; texto = 'Revisa el enlace: cópialo completo desde el navegador (https://…).'; }
+      else {
+        const host = u.hostname.replace(/^www\./, '').toLowerCase();
+        const s = SERVICIOS.find(([re]) => re.test(host));
+        if (s) {
+          clase = s[1]; texto = s[2]; sugerido = s[3];
+          // Un archivo de Drive en un material de videos también se ve aquí
+          if (clase === 'drive' && campo('categoria').value === 'videos') { clase = 'video'; texto = 'Google Drive · se verá dentro del panel'; sugerido = 'Video en Drive'; }
+        } else { texto = host; sugerido = 'Enlace a ' + host; }
+      }
+    }
+    ico.innerHTML = ICONOS[mal ? 'error' : clase] || ICONOS.enlace || '';
+    fila.dataset.servicio = mal ? 'error' : clase;
+    url.closest('.mc-input').classList.toggle('is-error', mal);
+    tipo.hidden = !texto;
+    tipo.textContent = texto;
+    // El nombre sugerido solo si está vacío o si lo puso el panel (no se pisa lo que escribió la persona)
+    if (sugerido && (!nom.value.trim() || nom.dataset.auto === '1')) { nom.value = sugerido; nom.dataset.auto = '1'; }
+  };
   const filaEnlace = (l) => {
     const n = tplEnlace.content.firstElementChild.cloneNode(true);
     n.querySelector('[name="enlace_texto[]"]').value = l ? l.texto : '';
     n.querySelector('[name="enlace_url[]"]').value = l ? l.url : '';
     enlaces.appendChild(n);
+    if (l) analizarEnlace(n);
     return n;
   };
   f.querySelector('[data-dz-enlace-mas]').addEventListener('click', () => filaEnlace(null).querySelector('[name="enlace_url[]"]').focus());
-  enlaces.addEventListener('click', (e) => { const b = e.target.closest('[data-dz-enlace-quitar]'); if (b) b.closest('.dz-enlace').remove(); });
+  enlaces.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dz-enlace-quitar]');
+    if (!b) return;
+    b.closest('.dz-enlace').remove();
+    if (!enlaces.children.length) filaEnlace(null);   // siempre queda una para escribir
+  });
+  enlaces.addEventListener('input', (e) => {
+    if (e.target.name === 'enlace_url[]') analizarEnlace(e.target.closest('.dz-enlace'));
+    if (e.target.name === 'enlace_texto[]') e.target.dataset.auto = '';
+  });
 
   const estadoSubida = (modo, texto) => {
     subida.hidden = modo === '';
@@ -141,17 +202,15 @@
     if (window.DS && DS.refrescar) DS.refrescar(cat);
     if (typeof window.setSelect === 'function') window.setSelect(f.querySelector('select[data-dz-proys]'), m ? m.proyectos.map(String) : []);
     marcarCheck(campo('destacado'), !!(m && m.destacado));
-    marcarCheck(campo('quitar_portada'), false);
+    campo('quitar_portada').value = '0';
     marcarCheck(campo('avisar'), false);
     f.querySelector('[data-dz-avisar]').hidden = !!m;   // avisar es para lo nuevo
     existentes = m ? m.archivos.map((a) => Object.assign({ quitar: false }, a)) : [];
     nuevos = [];
     sincInput();
     pintarLista();
-    imgPortada.hidden = !(m && m.portada);
-    imgPortada.src = m && m.portada ? m.portada.url : '';
-    txtPortada.textContent = m && m.portada ? 'Cambiar imagen' : 'Elegir imagen';
-    quitarPortada.hidden = !(m && m.portada);
+    f.dataset.dzPortada = m && m.portada ? '1' : '';
+    pintarPortada(m && m.portada ? m.portada.url : '', m && m.portada ? 'Portada actual' : '');
     enlaces.innerHTML = '';
     (m && m.enlaces.length ? m.enlaces : [null]).forEach(filaEnlace);
     estadoSubida('');
