@@ -770,7 +770,7 @@ const MecaWizard = {
       c.setAttribute('aria-describedby', msg.id);
       // Debajo del control visible: el select con buscador y el calendario
       // esconden el nativo dentro de su envoltura.
-      (c.closest('.ms, .md, .rt') || c).insertAdjacentElement('afterend', msg);
+      (c.closest('.ms, .md, .rt, .mc-select') || c).insertAdjacentElement('afterend', msg);
     };
     const avisar = (i) => {
       const malos = controles(i).filter((c) => !c.checkValidity());
@@ -778,7 +778,7 @@ const MecaWizard = {
       pasos[i]?.classList.add('error');
       const malo = malos[0];
       if (!malo) return;
-      const visible = malo.offsetParent ? malo : malo.closest('.campo')?.querySelector('.ms-trigger, .md-trigger, [contenteditable]');
+      const visible = malo.offsetParent ? malo : malo.closest('.campo')?.querySelector('.ms-trigger, .md-trigger, .mc-select__trigger, [contenteditable]');
       (visible || malo).focus?.({ preventScroll: true });
       (visible || malo).closest('.campo')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };

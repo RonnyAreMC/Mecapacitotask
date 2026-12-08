@@ -107,6 +107,8 @@ $accionesDeCualquiera = [
     'mesa_sala', 'mesa_cuenta', 'mesa_clave', 'mesa_turno',
     // Actividades complementarias: cada quien las suyas; validar, quien lleva el proyecto (dentro: Actividades::*)
     'act_propia', 'act_req', 'act_participar', 'act_validar',
+    // Recursos de diseño: los administran Diseñadores y el admin (dentro: Diseno::puedeAdministrar)
+    'diseno_guardar', 'diseno_quitar',
 ];
 
 if (!in_array($accion, $accionesPublicas, true)) {
@@ -3295,6 +3297,54 @@ switch ($accion) {
         $req = $reqRepo->buscar((int)($_POST['id'] ?? 0));
         $reqRepo->eliminar((int)($_POST['id'] ?? 0));
         redirigir('requerimientos.php', 'Requerimiento «' . ($req['titulo'] ?? '') . '» eliminado.');
+
+    /* ---------- Recursos de diseño (diseno.php · lib/design/Diseno.php) ---------- */
+    case 'diseno_guardar':
+        // Llega por fetch con barra de progreso (ajax=1: responde JSON y deja el aviso para la
+        // página a la que se vuelve) o como formulario normal.
+        require_once __DIR__ . '/lib/design/Diseno.php';
+        $ajaxDz = !empty($_POST['ajax']);
+        $finDz = function (bool $ok, string $url, string $msg, string $tipo = 'success') use ($ajaxDz): never {
+            if (!$ajaxDz) redirigir($url, $msg, $ok ? $tipo : 'error');
+            if ($msg !== '') $_SESSION['flash'][] = [$ok ? $tipo : 'error', $msg];
+            header('Content-Type: application/json; charset=utf-8');
+            exit(json_encode(['ok' => $ok, 'url' => urlPanel($url), 'mensaje' => $msg], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        };
+        if (!Diseno::puedeAdministrar()) $finDz(false, 'diseno.php', 'Los materiales los suben y editan los de Diseño (y el administrador).');
+        $idDz = (int)($_POST['id'] ?? 0);
+        $resDz = Diseno::guardar($idDz, $_POST, (int)(Auth::usuario()['id'] ?? 0));
+        if (is_string($resDz)) {
+            // Con ajax el error se muestra en el modal, sin perder lo escrito
+            if ($ajaxDz) { header('Content-Type: application/json; charset=utf-8'); exit(json_encode(['ok' => false, 'mensaje' => $resDz], JSON_UNESCAPED_UNICODE)); }
+            redirigir($idDz ? 'diseno.php?id=' . $idDz : 'diseno.php', $resDz, 'error');
+        }
+        [$dz, $avisosDz] = $resDz;
+        // Avisar al equipo (solo al crear y si se marcó): la campana y el aviso en sus dispositivos
+        $avisadosDz = 0;
+        if (!$idDz && !empty($_POST['avisar']) && class_exists('Notif')) {
+            $yoDz = (int)(Auth::usuario()['id'] ?? 0);
+            $paraDz = [];
+            foreach ((new MiembroRepo())->todos() as $mDz) {
+                $esSupDz = MiembroRepo::tieneAcceso($mDz, 'supervisor') && !MiembroRepo::tieneAcceso($mDz, 'admin') && !MiembroRepo::tieneAcceso($mDz, 'scrum');
+                if (MiembroRepo::deBaja($mDz) || (int)$mDz['id'] === $yoDz || $esSupDz) continue;
+                $paraDz[] = (int)$mDz['id'];
+            }
+            [, $catDz] = Diseno::categoria($dz);
+            if ($paraDz) Notif::crear($paraDz, 'diseno', 'Nuevo en Recursos de diseño: ' . $dz['titulo'],
+                $catDz . (trim((string)$dz['descripcion']) !== '' ? ' · ' . $dz['descripcion'] : ''), 'diseno.php?id=' . (int)$dz['id']);
+            $avisadosDz = count($paraDz);
+        }
+        $finDz(true, 'diseno.php?id=' . (int)$dz['id'],
+            ($idDz ? 'Listo: se guardaron los cambios de «' . $dz['titulo'] . '».' : 'Listo: «' . $dz['titulo'] . '» ya está en Recursos de diseño.')
+            . ($avisadosDz ? ' Le avisamos a ' . $avisadosDz . ($avisadosDz === 1 ? ' persona.' : ' personas.') : '')
+            . ($avisosDz ? ' ' . implode(' ', $avisosDz) : ''),
+            $avisosDz ? 'warning' : 'success');
+
+    case 'diseno_quitar':
+        require_once __DIR__ . '/lib/design/Diseno.php';
+        if (!Diseno::puedeAdministrar()) redirigir('diseno.php', 'Los materiales los quitan los de Diseño (y el administrador).', 'error');
+        $dz = Diseno::quitar((int)($_POST['id'] ?? 0));
+        redirigir('diseno.php', $dz ? 'Quitamos «' . $dz['titulo'] . '» de Recursos de diseño, con sus archivos.' : 'Ese material ya no estaba.');
 
     /* ---------- APIs de la empresa (apis.php · lib/apis/Apis.php) ---------- */
     case 'apis_copiar':

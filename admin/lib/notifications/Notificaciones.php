@@ -38,6 +38,7 @@ final class Notif
         'firma'         => ['Firma de documento', 'firma', 'petroleo'],
         'mesa'          => ['Mesa de ayuda', 'soporte', 'verde'],
         'actividad'     => ['Actividad complementaria', 'estado-check-cuadro', 'petroleo'],
+        'diseno'        => ['Recursos de diseño', 'disenadores', 'petroleo'],
     ];
 
     private static ?JsonStore $store = null;
