@@ -351,7 +351,7 @@ class UI
         // Las APIs de los proyectos (apis.php): para copiar las claves; el supervisor (cliente) no
         . (is_file(__DIR__ . '/../../apis.php') && !Auth::esSupervisor() ? $navLink('apis.php', 'apis', UI::icono('ds-api'), 'APIs', 'Las APIs de tus proyectos: cópialas con un clic') : '')
         // Recursos de diseño (diseno.php): presentaciones, formatos, fondos y banners del equipo de Diseño
-        . (is_file(__DIR__ . '/../../diseno.php') && !Auth::esSupervisor() ? $navLink('diseno.php', 'diseno', UI::icono('ds-disenadores'), 'Recursos de diseño', 'Presentaciones, formatos, fondos y banners del equipo de Diseño') : '');
+        . (is_file(__DIR__ . '/../../diseno.php') && !Auth::esSupervisor() ? $navLink('diseno.php', 'diseno', UI::icono('ds-paleta'), 'Recursos de diseño', 'Presentaciones, formatos, fondos y banners del equipo de Diseño') : '');
     echo $navGrupo('Mi espacio', 'ds-perfil', $itMio, in_array($activo, ['actividades', 'mis-notas', 'calendario', 'videos', 'tutoriales', 'apis', 'diseno'], true), $nAct);
 
     /* ---- Abajo: los atajos de trabajo entre equipos, como botones de ícono con su contador ---- */

@@ -240,7 +240,7 @@ if ($puede):
     $opcProy = array_map(fn($p) => (string)$p['nombre'], $proyectos);
     asort($opcProy, SORT_NATURAL | SORT_FLAG_CASE);
     $pasos = [
-        ['Material', 'Qué es', 'Nombre, categoría y para quién es.', 'ds-disenadores'],
+        ['Material', 'Qué es', 'Nombre, categoría y para quién es.', 'ds-paleta'],
         ['Cómo usarlo', 'Las instrucciones', 'Cuándo usarlo, qué cambiar y qué no.', 'ds-info'],
         ['Archivos', 'Archivos y enlaces', 'Lo que se descarga, la portada y los enlaces.', 'ds-descargar'],
     ];
@@ -249,7 +249,7 @@ if ($puede):
   <form method="post" action="actions.php" class="dlg-form wz" enctype="multipart/form-data" data-dz-form autocomplete="off">
     <input type="hidden" name="accion" value="diseno_guardar">
     <input type="hidden" name="id" value="">
-    <?= UI::wizardRiel('ds-disenadores', 'Nuevo material', 'Recursos de diseño', $pasos) ?>
+    <?= UI::wizardRiel('ds-paleta', 'Nuevo material', 'Recursos de diseño', $pasos) ?>
     <div class="wz-cuerpo">
       <header>
         <div>
