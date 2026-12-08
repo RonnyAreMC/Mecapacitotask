@@ -305,7 +305,7 @@ if ($puede):
               <b data-dz-portada-nombre>Sin portada</b>
               <small>JPG o PNG, mejor en 16:9 (1600 × 900). Si no eliges una, se usa la primera imagen de los archivos.</small>
               <span class="dz-portada__acc">
-                <label class="mc-btn mc-btn--secondary mc-btn--sm" for="dz-portada-inp"><?= UI::iconoDS('importar', 16) ?><span class="mc-btn__label" data-dz-portada-txt>Elegir imagen</span></label>
+                <label class="mc-btn mc-btn--success mc-btn--sm" for="dz-portada-inp"><?= UI::iconoDS('importar', 16) ?><span class="mc-btn__label" data-dz-portada-txt>Elegir imagen</span></label>
                 <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm" data-dz-portada-quitar hidden><?= UI::iconoDS('eliminar', 16) ?><span class="mc-btn__label">Quitar</span></button>
               </span>
             </div>

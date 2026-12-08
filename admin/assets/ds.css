@@ -7590,22 +7590,23 @@ html .dz-num { font-variant-numeric: tabular-nums; }
 /* El asistente: soltar archivos, la lista, la portada, los enlaces y la barra de subida */
 html .dlg-dz .wz-marca .ico { width: 24px; height: 24px; }
 /* Paso 3: soltar archivos (el borde se marca al arrastrar o con el teclado, no al entrar al paso) */
-html .dz-paso3 { display: flex; flex-direction: column; gap: 22px; }
+html .dz-paso3 { gap: 22px; }   /* sin display: el asistente oculta los pasos que no están activos */
 html .dz-paso3 > .campo { margin: 0; }
 html .dz-soltar { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 20px 18px; border: 1.5px dashed var(--line-strong); border-radius: 16px; background: var(--surface-sunken); color: var(--ink); text-align: center; cursor: pointer; transition: border-color .15s, background-color .15s; }
-html .dz-soltar:hover, html .dz-soltar.is-sobre { border-color: var(--primary, #2B76F7); background: var(--primary-soft, #E8F0FE); }
+html .dz-soltar:hover, html .dz-soltar.is-sobre { border-color: var(--success, #168250); background: var(--success-soft, #ECFDF5); }
 html .dz-soltar:has(input:focus-visible) { outline: 2px solid var(--focus, #2B76F7); outline-offset: 2px; }
-html .dz-soltar__ico { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 2px; border-radius: 14px; background: var(--surface, #fff); color: var(--primary, #2B76F7); box-shadow: var(--shadow-xs); }
+html .dz-soltar__ico { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 2px; border-radius: 14px; background: var(--success, #168250); color: var(--on-success, #fff); box-shadow: var(--shadow-xs); transition: transform .2s ease; }
+html .dz-soltar:hover .dz-soltar__ico, html .dz-soltar.is-sobre .dz-soltar__ico { transform: translateY(-2px); }
 html .dz-soltar b { font-size: .95rem; text-wrap: balance; }
 html .dz-soltar small { color: var(--ink-muted); font-size: .8rem; text-wrap: balance; }
 html .dz-soltar .dz-soltar__max { font-size: .74rem; }
-html .dz-soltar small u { color: var(--primary, #2B76F7); text-decoration: none; font-weight: 700; }
+html .dz-soltar small u { color: var(--success, #168250); text-decoration: none; font-weight: 700; }
 html .dz-soltar__tipos { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 460px; margin-top: 6px; }
 html .dz-soltar__tipos span { padding: 1px 7px; border-radius: 6px; background: var(--surface, #fff); color: var(--ink-muted); font-size: .66rem; font-weight: 800; letter-spacing: .03em; }
 /* La portada: la vista previa en 16:9 y, al lado, qué es y sus botones */
 html .dz-portada { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; }
 html .dz-portada__marco { position: relative; flex: none; display: grid; place-items: center; width: 176px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: var(--surface-sunken); color: var(--ink-subtle); cursor: pointer; }
-html .dz-portada__marco:hover { box-shadow: inset 0 0 0 2px var(--primary, #2B76F7); }
+html .dz-portada__marco:hover { box-shadow: inset 0 0 0 2px var(--success, #168250); color: var(--success, #168250); }
 html .dz-portada__marco img { width: 100%; height: 100%; object-fit: cover; }
 html .dz-portada__marco img[hidden], html .dz-portada__vacio[hidden], html .dz-portada [hidden] { display: none; }
 html .dz-portada__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -7630,7 +7631,8 @@ html .dz-enlace__tipo { grid-column: 1 / -1; margin: -2px 0 0 4px; color: var(--
 html .dz-enlace[data-servicio="error"] .dz-enlace__tipo { color: var(--danger-ink); }
 html .dz-enlace__tipo[hidden] { display: none; }
 html .dz-enlace .mc-input { background: var(--surface, #fff); }
-html .dz-enlaces__mas { align-self: flex-start; margin-top: 10px; }
+html .dz-enlaces__mas { align-self: flex-start; margin-top: 10px; color: var(--success, #168250); }
+html .dz-enlaces__mas:hover { background: var(--success-soft, #ECFDF5); color: var(--success-hover, #126D43); }
 html .dz-subir-lista { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; max-height: 210px; overflow-y: auto; }
 html .dz-subir-lista[hidden] { display: none; }
 html .dz-subir-it { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 12px; background: var(--surface-sunken); }
@@ -7664,7 +7666,7 @@ html .dz-subida__acc[hidden] { display: none; }
   html .dz-soltar__tipos span:nth-child(n+7) { display: none; }
   html .dz-datos > div { grid-template-columns: 88px minmax(0, 1fr); }
 }
-@media (prefers-reduced-motion: reduce) { html .dz-card, html .dz-galeria__it img, html .dz-vista__play { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html .dz-card, html .dz-galeria__it img, html .dz-vista__play, html .dz-soltar__ico { transition: none; } }
 
 /* El correo en la barra de arriba (lo que más se usa): azul y primero; en el celular con su
    nombre, a la izquierda de la fila, para que se vea y se toque fácil */
