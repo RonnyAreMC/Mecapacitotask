@@ -11278,3 +11278,5 @@ html.dark .cd-nivel--ambar { background: rgba(180, 83, 9, .24); color: #FCD34D; 
   .cd-tr span::before { content: attr(data-c) ": "; font-weight: 700; color: var(--ink-muted, #5A6B7E); }
   .cd-tr span:first-child::before { content: none; }
 }
+.cd-muestra { padding: 1px 6px; border-radius: 6px; background: var(--surface-sunken, #EEF4F9); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: .82em; font-weight: 600; color: var(--ink-2, #3E4C5C); }
+.cd-fila small code { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: .92em; }

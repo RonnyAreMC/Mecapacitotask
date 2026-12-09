@@ -97,7 +97,7 @@ function actualizarPanel(array $opc): void
         'lib/notifications/Whatsapp.php', 'scripts/cron_whatsapp.php',
         // APIs de los proyectos (apis.php): la página, su lógica, el catálogo de proveedores, el JS y un logo de muestra
         'apis.php', 'lib/apis/Apis.php', 'lib/apis/proveedores.php', 'assets/apis.js', 'assets/apis/openai.svg',
-        'diseno.php', 'diseno_archivo.php', 'lib/design/Diseno.php', 'assets/diseno.js', 'iconos/DS/ds-abrir-afuera.svg', 'iconos/DS/ds-paleta.svg', 'lib/team/Perfiles.php', 'lib/dashboard/ResumenPerfil.php', 'lib/dashboard/resumen_perfil.php', 'planificacion.php', 'lib/planning/PlanEstrategico.php', 'assets/planificacion.js', 'assets/apis/zoom-app.svg', 'claude_licencias.php', 'claude_uso_api.php', 'lib/ai/ClaudeUso.php', 'assets/claude_licencias.js', 'iconos/DS/ds-claude.svg', 'codigo.php', 'lib/security/Codigo.php', 'scripts/cron_codigo.php',
+        'diseno.php', 'diseno_archivo.php', 'lib/design/Diseno.php', 'assets/diseno.js', 'iconos/DS/ds-abrir-afuera.svg', 'iconos/DS/ds-paleta.svg', 'lib/team/Perfiles.php', 'lib/dashboard/ResumenPerfil.php', 'lib/dashboard/resumen_perfil.php', 'planificacion.php', 'lib/planning/PlanEstrategico.php', 'assets/planificacion.js', 'assets/apis/zoom-app.svg', 'claude_licencias.php', 'claude_uso_api.php', 'lib/ai/ClaudeUso.php', 'assets/claude_licencias.js', 'iconos/DS/ds-claude.svg', 'codigo.php', 'lib/security/Codigo.php', 'lib/security/Secretos.php', 'scripts/cron_codigo.php',
         // Mesa de ayuda (mesa_ayuda.php): la página, su lógica y sus estilos
         'mesa_ayuda.php', 'lib/support/MesaAyuda.php', 'assets/mesa.css', 'assets/mesa.js', 'assets/teams.svg', 'iconos/DS/ds-soporte.svg',
         // Actividades complementarias (actividades.php): tareas y requerimientos propios, participaciones y su validación
@@ -157,8 +157,9 @@ function actualizarPanel(array $opc): void
         'claude_licencias.php' => ['ClaudeUso::tablero', 'dlg-cl-conectar', 'ClaudeUso::AVISO'],
         'claude_uso_api.php' => ['ApiToken::miembro', 'ClaudeUso::instalador', "r'] ?? '') === 'codigo'"],
         'lib/ai/ClaudeUso.php' => ['function ofrecer', 'function empresa', 'function instalador', 'MCHUB_LOCAL'],
-        'codigo.php' => ['Codigo::snapshot', 'cd-lista', 'Copias en las máquinas'],
+        'codigo.php' => ['Codigo::snapshot', 'cd-lista', 'Secretos en el código', 'Secretos::hallazgos'],
         'lib/security/Codigo.php' => ['function refrescar', 'function registrarLocal', 'function scriptLocal'],
+        'lib/security/Secretos.php' => ['function revisar', 'function escanearCommit', 'function tapar'],
         'planificacion.php' => ['zoom-app.svg', 'pe-ac--naranja', 'PlanEstrategico::semana', 'dlg-pe-ia', 'mc-iconbtn--verde" data-pe-nuevo'],
         'assets/planificacion.js' => ['data-pe-ia-ok', 'Armando la semana'],
         'lib/dashboard/ResumenPerfil.php' => ['reunion_ingresos', 'function cuando', 'Releases.php'],

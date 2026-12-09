@@ -15,7 +15,9 @@ if (!Auth::esAdmin() && !in_array(Perfiles::cargo($yo), ['gerencia', 'subgerenci
     redirigir('index.php', 'El cuidado del código lo ven administración y gerencia.', 'info');
 $esAdmin = Auth::esAdmin();
 
+require_once __DIR__ . '/lib/security/Secretos.php';
 $foto = Codigo::snapshot();
+$secretos = Secretos::hallazgos();
 $locales = Codigo::copiasLocales();
 $miembros = (new MiembroRepo())->mapa();
 $senales = (array)($foto['senales'] ?? []);
@@ -39,6 +41,24 @@ UI::cabecera('<span class="cl-titulo-ico cd-titulo-ico" aria-hidden="true">' . U
         'Esto lee el GitLab de la empresa con el token de administrador. Config el token y el host en Ajustes → APIs (gitlab_token y gitlab_host).', '', 'md', false) ?>
   </section>
   <?php else: ?>
+
+  <?php // Secretos en el código (lo más serio: va primero) ?>
+  <?php if ($secretos): ?>
+  <section class="mc-card cl-sec" aria-labelledby="cd-sec-t">
+    <header class="cl-sec__cab">
+      <h2 class="pe-h2" id="cd-sec-t"><span class="mc-tile cl-tile-claude" style="background:#FFE4E6" aria-hidden="true"><?= UI::iconoDS('candado', 18) ?></span> Secretos en el código</h2>
+      <p>Claves, tokens o archivos de variables (.env) que se subieron en algún commit. Lo que aparece es una muestra tapada; cámbialos y sácalos del repo.</p>
+    </header>
+    <ul class="cd-lista">
+      <?php foreach ($secretos as $h): ?>
+      <li class="cd-fila">
+        <b><span class="cd-nivel cd-nivel--<?= $tono((string)($h['nivel'] ?? 'medio')) ?>"><?= ($h['nivel'] ?? '') === 'alto' ? 'Fuerte' : 'Revisar' ?></span><?= e((string)$h['etiqueta']) ?><?php if (($h['muestra'] ?? '') !== ''): ?> <code class="cd-muestra"><?= e((string)$h['muestra']) ?></code><?php endif; ?></b>
+        <small><?= e((string)$h['proyecto']) ?> · <code><?= e((string)$h['archivo']) ?></code><?= ($h['autor'] ?? '') !== '' ? ' · ' . e((string)$h['autor']) : '' ?><?= ($h['fecha'] ?? '') !== '' ? ' · ' . e($fecha((string)$h['fecha'])) : '' ?><?php if (($h['url'] ?? '') !== ''): ?> · <a href="<?= e((string)$h['url']) ?>" target="_blank" rel="noopener">ver el commit</a><?php endif; ?></small>
+      </li>
+      <?php endforeach; ?>
+    </ul>
+  </section>
+  <?php endif; ?>
 
   <?php // Señales ?>
   <section class="mc-card cl-sec" aria-labelledby="cd-sen-t">
@@ -153,7 +173,7 @@ UI::cabecera('<span class="cl-titulo-ico cd-titulo-ico" aria-hidden="true">' . U
     </header>
     <div class="ds-modal__body">
       <ul class="cl-notas">
-        <li><?= UI::iconoDS('check', 16) ?><span><b>Sí:</b> llaves SSH y tokens nuevos (una máquina o una automatización lista para bajar el repo), forks a espacios personales, y cuántas copias de los repos de la empresa hay en cada máquina (solo el número y el nombre).</span></li>
+        <li><?= UI::iconoDS('check', 16) ?><span><b>Sí:</b> claves, tokens y archivos de variables (.env) subidos en un commit (se guarda una muestra tapada, nunca el secreto); llaves SSH y tokens nuevos (una máquina o una automatización lista para bajar el repo), forks a espacios personales, y cuántas copias de los repos de la empresa hay en cada máquina (solo el número y el nombre).</span></li>
         <li><?= UI::iconoDS('cerrar', 16) ?><span><b>No:</b> no bloquea nada, no trae código ni archivos, y no puede ver qué se hace con el código una vez fuera de GitLab (un USB o un repo personal no pasan por aquí).</span></li>
         <li><?= UI::iconoDS('candado', 16) ?><span>El conteo de clones del servidor no está en la API de GitLab Community; eso solo se ve en los registros del servidor de GitLab.</span></li>
         <li><?= UI::iconoDS('usuarios', 16) ?><span>Una señal es algo para revisar con calma, no una acusación: alguien con permiso que clona el repo se ve igual que quien se lo lleva.</span></li>
