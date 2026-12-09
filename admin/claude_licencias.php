@@ -183,8 +183,8 @@ UI::cabecera('<span class="cl-titulo-ico" aria-hidden="true">' . UI::iconoDS('cl
     </header>
     <div class="ds-modal__body">
       <ol class="cl-pasos">
-        <li><b>A quien ya tiene su token, su asistente se lo ofrece.</b>
-          La próxima vez que consulte sus tareas, le cuenta el aviso de datos y le pregunta si lo activa. No se instala sin su permiso.</li>
+        <li><b>A quien ya tiene su token, su asistente lo activa.</b>
+          El equipo ya lo aceptó en reunión: la próxima vez que consulte sus tareas, el asistente lo deja activo y le cuenta el aviso de datos.</li>
         <li><b>O se activa a mano, con un comando en la terminal:</b>
           <div class="cl-codigo"><code><?= e($lineaInstalar) ?></code>
             <button type="button" class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--tinte btn-copiar" data-copiar="<?= e($lineaInstalar) ?>" aria-label="Copiar el comando" data-ds-tip="Copiar"><?= UI::iconoDS('copiar', 16) ?></button></div>
