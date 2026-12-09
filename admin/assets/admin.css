@@ -11307,3 +11307,7 @@ html.dark .cd-nivel--ambar { background: rgba(180, 83, 9, .24); color: #FCD34D; 
   .gx-persona { grid-column: 1 / -1; }
   .gx-tr span:not(.gx-persona)::before { content: attr(data-c) ": "; color: var(--ink-muted, #5A6B7E); font-weight: 700; }
 }
+/* Panel de gestión: gráficos */
+.gx-graficos { }
+.gx-graf-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px 24px; align-items: start; }
+.gx-graf { min-height: 160px; }

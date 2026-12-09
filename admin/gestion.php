@@ -36,6 +36,35 @@ UI::cabecera('<span class="cl-titulo-ico" style="background:var(--tone-azul-bg,#
     <div class="gx-cifra<?= $r['sinMovimiento'] ? ' gx-cifra--ambar' : '' ?>"><b><?= (int)$r['sinMovimiento'] ?></b><span>sin moverse (7 días)</span></div>
   </div>
 
+  <?php
+  // Datos para los gráficos: todas las personas (sin el que mira repetido)
+  $todas = [];
+  foreach ($g['grupos'] as $filas) foreach ($filas as $f) $todas[] = $f;
+  $topTareas = $todas; usort($topTareas, fn($a, $b) => $b['hechas7'] <=> $a['hechas7']);
+  $topTareas = array_slice(array_filter($topTareas, fn($f) => $f['hechas7'] > 0), 0, 15);
+  $topReqs = array_filter($todas, fn($f) => $f['reqAbiertos'] > 0); usort($topReqs, fn($a, $b) => $b['reqAbiertos'] <=> $a['reqAbiertos']);
+  $topReqs = array_slice($topReqs, 0, 15);
+  $serie = fn($filas, $campo) => array_map(fn($f) => [$f['nombre'], (int)$f[$campo]], $filas);
+  ?>
+  <?php if ($topTareas || $topReqs): ?>
+  <section class="mc-card cl-sec gx-graficos" aria-label="Gráficos">
+    <header class="cl-sec__cab">
+      <h2 class="pe-h2"><span class="mc-tile mc-tile--verde" aria-hidden="true"><?= UI::iconoDS('progreso', 18) ?></span> En números</h2>
+      <p>Tareas cumplidas en los últimos 7 días y requerimientos sueltos abiertos, por persona.</p>
+    </header>
+    <div class="gx-graf-par">
+      <?php if ($topTareas): ?>
+      <div class="gx-graf" data-gx-chart="<?= e(json_encode(['titulo' => 'Tareas cumplidas (7 días)', 'color' => '#1E9E62', 'datos' => $serie($topTareas, 'hechas7')], JSON_UNESCAPED_UNICODE)) ?>" data-apex="<?= e(asset('assets/apexcharts.min.js')) ?>"></div>
+      <?php endif; ?>
+      <?php if ($topReqs): ?>
+      <div class="gx-graf" data-gx-chart="<?= e(json_encode(['titulo' => 'Requerimientos sueltos abiertos', 'color' => '#2970EB', 'datos' => $serie($topReqs, 'reqAbiertos')], JSON_UNESCAPED_UNICODE)) ?>" data-apex="<?= e(asset('assets/apexcharts.min.js')) ?>"></div>
+      <?php else: ?>
+      <p class="cl-sec__vacio">No hay requerimientos sueltos abiertos en tu equipo.</p>
+      <?php endif; ?>
+    </div>
+  </section>
+  <?php endif; ?>
+
   <?php foreach ($g['grupos'] as $titulo => $filas): ?>
   <section class="mc-card cl-sec" aria-label="<?= e($titulo) ?>">
     <header class="cl-sec__cab">
@@ -66,4 +95,5 @@ UI::cabecera('<span class="cl-titulo-ico" style="background:var(--tone-azul-bg,#
   <p class="cd-pie">Últimos 7 días (desde el <?= e(date('d/m', strtotime($g['hace7']))) ?>). «Bajo» = poco movimiento con trabajo pendiente; «cargado» = muchas tareas abiertas o atrasadas. El informe formal es mensual y firmado, en Firma de documentos.</p>
   <?php endif; ?>
 </div>
+<script src="<?= asset('assets/gestion.js') ?>" defer></script>
 <?php UI::fin(); ?>

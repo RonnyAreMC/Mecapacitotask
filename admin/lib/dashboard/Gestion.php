@@ -30,6 +30,8 @@ final class Gestion
                 $gente[(int)$m['id']] = $m;
             }
         }
+        // El que mira también aparece (sale en su propio equipo), salvo que esté de baja
+        if (!MiembroRepo::deBaja($yo)) $gente[(int)$yo['id']] = $yo;
         $finales = class_exists('Catalogo') ? Catalogo::estadosFinales() : ['hecho'];
 
         $tareas = (new TareaRepo())->todas();
