@@ -206,6 +206,12 @@ class UI
       <?= UI::icono('ds-claude') ?> <span class="truncate">Licencias de Claude</span>
     </a>
     <?php endif; ?>
+    <?php // Cuidado del código (codigo.php): señales de fuga de código; administración y gerencia
+    if (Auth::usuario() && is_file(__DIR__ . '/../../codigo.php') && (Auth::esAdmin() || (class_exists('Perfiles') && in_array(Perfiles::cargo(Auth::usuario()), ['gerencia', 'subgerencia'], true)))): ?>
+    <a href="codigo.php" class="sidebar-link <?= $activo === 'codigo' ? 'active' : '' ?>" title="Cuidado del código: llaves, tokens, forks y copias locales">
+      <?= UI::icono('ds-candado') ?> <span class="truncate">Cuidado del código</span>
+    </a>
+    <?php endif; ?>
     <?php
     // Correo InnoTech con su propio lugar en el menú (antes solo se llegaba desde Notificaciones)
     $nCorreoMenu = null;

@@ -40,6 +40,7 @@ final class Notif
         'actividad'     => ['Actividad complementaria', 'estado-check-cuadro', 'petroleo'],
         'diseno'        => ['Recursos de diseño', 'paleta', 'petroleo'],
         'licencia'      => ['Licencias de Claude', 'progreso', 'naranja'],
+        'codigo'        => ['Cuidado del código', 'candado', 'rosa'],
     ];
 
     private static ?JsonStore $store = null;

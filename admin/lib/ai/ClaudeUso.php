@@ -39,7 +39,9 @@ final class ClaudeUso
     public const AVISO = 'Con tu token, tu asistente consulta y actualiza tus tareas y enlaza tus commits (datos de Git). '
         . 'Con el reporte de uso, una o dos veces al día manda además qué cuenta de Claude tienes abierta (correo y plan) y su '
         . 'porcentaje de uso, para dar seguimiento a las licencias de la empresa. No se manda el contenido de tu trabajo, ni tus '
-        . 'archivos, ni tus conversaciones. Las cuentas personales no se guardan.';
+        . 'archivos, ni tus conversaciones. Las cuentas personales no se guardan. '
+        . 'Una vez al día cuenta también cuántas copias de los repositorios de la empresa tienes en esta computadora '
+        . '(solo el número y el nombre del repo, nunca rutas ni código).';
 
     private static function cuentasStore(): JsonStore { return new JsonStore('claude_licencias'); }
     private static function fotosStore(): JsonStore { return new JsonStore('claude_uso'); }
@@ -343,42 +345,46 @@ API='{$api}'
 CADA={$cada}
 exec </dev/null
 conf="\${CLAUDE_CONFIG_DIR:-\$HOME}/.claude.json"
-[ -f "\$conf" ] || exit 0
 tok="\$MCHUB_TOKEN"
 [ -z "\$tok" ] && tok=\$(grep -m 1 -oE '"MCHUB_TOKEN"[[:space:]]*:[[:space:]]*"[^"]*"' "\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/settings.json" 2>/dev/null | sed -E 's/.*"([^"]*)"\$/\\1/')
 [ -z "\$tok" ] && exit 0
 
-# Solo los dos bloques que hacen falta (el archivo puede ser grande)
-trozo() { tr -d '\\n\\r' < "\$conf" | awk -v k="\$1" -v n="\$2" '{ i = index(\$0, k); if (i) print substr(\$0, i, n) }'; }
 de() { printf '%s' "\$1" | grep -oE "\\"\$2\\"[[:space:]]*:[[:space:]]*\\"[^\\"]*\\"" | head -n 1 | sed -E 's/.*"([^"]*)"\$/\\1/'; }
-cta=\$(trozo '"oauthAccount"' 2500)
-uso=\$(trozo '"cachedUsageUtilization"' 5000)
-if [ -z "\$cta" ] || [ -z "\$uso" ]; then exit 0; fi
-email=\$(de "\$cta" emailAddress)
-# El uso guardado tiene que ser de la cuenta que está abierta ahora
-[ "\$(de "\$cta" accountUuid)" = "\$(de "\$uso" accountUuid)" ] || exit 0
 
-marca="\${TMPDIR:-/tmp}/mchub-uso-\$(id -u)-\$(printf '%s' "\$email" | tr -c 'a-zA-Z0-9' '_')"
-ahora=\$(date +%s)
-antes=\$(cat "\$marca" 2>/dev/null || echo 0)
-if [ "\$1" != "--ahora" ] && [ \$((ahora - antes)) -lt "\$CADA" ]; then exit 0; fi
-
-sem=\$(printf '%s' "\$uso" | grep -oE '"seven_day"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}' | head -n 1)
-cin=\$(printf '%s' "\$uso" | grep -oE '"five_hour"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}' | head -n 1)
-[ -z "\$sem\$cin" ] && exit 0
-med=\$(printf '%s' "\$uso" | grep -oE '"fetchedAtMs"[[:space:]]*:[[:space:]]*[0-9]+' | head -n 1 | grep -oE '[0-9]+\$')
-# Un dato de hace más de dos días ya no sirve: se espera a que Claude Code lo refresque
-if [ -n "\$med" ] && [ \$((ahora - \${med%???})) -gt 172800 ]; then exit 0; fi
-rl="\$sem"
-if [ -n "\$sem" ] && [ -n "\$cin" ]; then rl="\$rl,"; fi
-rl="\$rl\$cin"
-printf '%s' "\$ahora" > "\$marca"
-cuerpo=\$(printf '{"cuenta":{"email":"%s","plan":"%s"},"rate_limits":{%s}}' "\$email" "\$(de "\$cta" planDisplayName)" "\$rl")
-if [ "\$1" = "--ahora" ]; then
-  curl -s -m 10 -X POST -H "Authorization: Bearer \$tok" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API"; echo
-else
-  (curl -s -m 8 -X POST -H "Authorization: Bearer \$tok" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API" >/dev/null 2>&1 &)
-fi
+reportar_uso() {
+  [ -f "\$conf" ] || return 0
+  # Solo los dos bloques que hacen falta (el archivo puede ser grande)
+  trozo() { tr -d '\\n\\r' < "\$conf" | awk -v k="\$1" -v n="\$2" '{ i = index(\$0, k); if (i) print substr(\$0, i, n) }'; }
+  local cta uso email ahora antes marca sem cin med rl cuerpo
+  cta=\$(trozo '"oauthAccount"' 2500)
+  uso=\$(trozo '"cachedUsageUtilization"' 5000)
+  if [ -z "\$cta" ] || [ -z "\$uso" ]; then return 0; fi
+  email=\$(de "\$cta" emailAddress)
+  # El uso guardado tiene que ser de la cuenta que está abierta ahora
+  [ "\$(de "\$cta" accountUuid)" = "\$(de "\$uso" accountUuid)" ] || return 0
+  marca="\${TMPDIR:-/tmp}/mchub-uso-\$(id -u)-\$(printf '%s' "\$email" | tr -c 'a-zA-Z0-9' '_')"
+  ahora=\$(date +%s)
+  antes=\$(cat "\$marca" 2>/dev/null || echo 0)
+  if [ "\$1" != "--ahora" ] && [ \$((ahora - antes)) -lt "\$CADA" ]; then return 0; fi
+  sem=\$(printf '%s' "\$uso" | grep -oE '"seven_day"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}' | head -n 1)
+  cin=\$(printf '%s' "\$uso" | grep -oE '"five_hour"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}' | head -n 1)
+  [ -z "\$sem\$cin" ] && return 0
+  med=\$(printf '%s' "\$uso" | grep -oE '"fetchedAtMs"[[:space:]]*:[[:space:]]*[0-9]+' | head -n 1 | grep -oE '[0-9]+\$')
+  # Un dato de hace más de dos días ya no sirve: se espera a que Claude Code lo refresque
+  if [ -n "\$med" ] && [ \$((ahora - \${med%???})) -gt 172800 ]; then return 0; fi
+  rl="\$sem"
+  if [ -n "\$sem" ] && [ -n "\$cin" ]; then rl="\$rl,"; fi
+  rl="\$rl\$cin"
+  printf '%s' "\$ahora" > "\$marca"
+  cuerpo=\$(printf '{"cuenta":{"email":"%s","plan":"%s"},"rate_limits":{%s}}' "\$email" "\$(de "\$cta" planDisplayName)" "\$rl")
+  if [ "\$1" = "--ahora" ]; then
+    curl -s -m 10 -X POST -H "Authorization: Bearer \$tok" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API"; echo
+  else
+    (curl -s -m 8 -X POST -H "Authorization: Bearer \$tok" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API" >/dev/null 2>&1 &)
+  fi
+}
+reportar_uso "\$1"
+# MCHUB_LOCAL
 exit 0
 
 SH;

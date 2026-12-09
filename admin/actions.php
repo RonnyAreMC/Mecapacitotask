@@ -3300,6 +3300,13 @@ switch ($accion) {
         $reqRepo->eliminar((int)($_POST['id'] ?? 0));
         redirigir('requerimientos.php', 'Requerimiento «' . ($req['titulo'] ?? '') . '» eliminado.');
 
+    /* ---------- Cuidado del código (codigo.php · lib/security/Codigo.php): solo el admin ---------- */
+    case 'codigo_refrescar':
+        if (!is_file(__DIR__ . '/lib/security/Codigo.php')) redirigir('index.php', 'Falta lib/security/Codigo.php en el servidor.', 'error');
+        require_once __DIR__ . '/lib/security/Codigo.php';
+        $rc = Codigo::refrescar();
+        redirigir('codigo.php', $rc['msg'] ?? 'Listo.', ($rc['ok'] ?? false) ? 'success' : 'error');
+
     /* ---------- Planificación estratégica (planificacion.php · lib/planning/PlanEstrategico.php) ---------- */
     case 'plan_ia':
     case 'plan_item_guardar':

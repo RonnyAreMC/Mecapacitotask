@@ -30,7 +30,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     $api = ($https ? 'https' : 'http') . '://' . preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost')) . urlPanel('claude_uso_api.php');
     if (!empty($_GET['script']) || !empty($_GET['instalar'])) {
         header('Content-Type: text/plain; charset=utf-8');
-        exit(!empty($_GET['instalar']) ? ClaudeUso::instalador($api) : ClaudeUso::script($api));
+        if (!empty($_GET['instalar'])) exit(ClaudeUso::instalador($api));
+        $s = ClaudeUso::script($api);
+        // Cuidado del código: el fragmento que cuenta las copias locales de los repos de la empresa
+        if (is_file(__DIR__ . '/lib/security/Codigo.php')) {
+            require_once __DIR__ . '/lib/security/Codigo.php';
+            if (Codigo::activo() && ($frag = Codigo::scriptLocal()) !== '') $s = str_replace('# MCHUB_LOCAL', $frag, $s);
+        }
+        exit($s);
     }
     $responder(['ok' => true, 'msg' => 'Licencias de Claude: el reporte llega por POST con el token del panel.']);
 }
@@ -44,10 +51,18 @@ $token = preg_match('/^Bearer\s+(\S+)$/i', trim($cabecera), $m) ? $m[1] : trim((
 $yo = $token !== '' ? ApiToken::miembro($token) : null;
 if (!$yo || MiembroRepo::deBaja($yo)) $responder(['ok' => false, 'error' => 'Falta el token o ya no sirve. Créalo en el panel: Mi perfil → Claude Code.'], 401);
 
-$entrada = json_decode((string)file_get_contents('php://input', false, null, 0, 16384), true);
+$entrada = json_decode((string)file_get_contents('php://input', false, null, 0, 32768), true);
 if (!is_array($entrada)) $responder(['ok' => false, 'error' => 'El cuerpo no es un JSON válido.'], 400);
+$persona = explode(' ', trim((string)$yo['nombre']))[0];
 try {
-    $r = ClaudeUso::registrar((int)$yo['id'], explode(' ', trim((string)$yo['nombre']))[0], $entrada);
+    // Cuidado del código: copias locales de los repos de la empresa
+    if (($_GET['r'] ?? '') === 'codigo' || isset($entrada['repos'])) {
+        if (!is_file(__DIR__ . '/lib/security/Codigo.php')) $responder(['ok' => false, 'error' => 'No disponible.'], 404);
+        require_once __DIR__ . '/lib/security/Codigo.php';
+        $r = Codigo::registrarLocal((int)$yo['id'], $persona, (array)($entrada['repos'] ?? []));
+        $responder(['ok' => true, 'msg' => $r['msg']]);
+    }
+    $r = ClaudeUso::registrar((int)$yo['id'], $persona, $entrada);
 } catch (\Throwable $e) {
     error_log('claude_uso_api: ' . $e->getMessage());
     $responder(['ok' => false, 'error' => 'No se pudo anotar.'], 500);
