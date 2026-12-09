@@ -11235,3 +11235,5 @@ html.dark .cl-tile-claude { background: rgba(217, 119, 87, .18); }
 .pf-as-uso > div { flex: 1 1 260px; min-width: 0; }
 .pf-as-uso code { overflow-wrap: anywhere; }
 @media (max-width: 560px) { .pf-as-uso > .pf-as-contexto-ic { display: none; } .pf-as-uso > div { flex-basis: 100%; } }
+.cl-titulo-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: 12px; border-radius: 14px; background: #FBEDE7; vertical-align: middle; }
+html.dark .cl-titulo-ico { background: rgba(217, 119, 87, .18); }

@@ -203,7 +203,7 @@ class UI
     <?php // Licencias de Claude (claude_licencias.php): cuánto lleva gastado cada cuenta; administración, gerencia y subgerencia
     if (Auth::usuario() && is_file(__DIR__ . '/../../claude_licencias.php') && (Auth::esAdmin() || (class_exists('Perfiles') && Perfiles::esDireccion(Auth::usuario())))): ?>
     <a href="claude_licencias.php" class="sidebar-link <?= $activo === 'claude_licencias' ? 'active' : '' ?>" title="Licencias de Claude: cuánto lleva gastado cada cuenta en su semana">
-      <?= UI::icono('ds-progreso') ?> <span class="truncate">Licencias de Claude</span>
+      <?= UI::icono('ds-claude') ?> <span class="truncate">Licencias de Claude</span>
     </a>
     <?php endif; ?>
     <?php

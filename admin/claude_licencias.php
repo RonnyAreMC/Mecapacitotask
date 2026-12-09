@@ -47,7 +47,7 @@ $fechaCorta = function (int $ts): string {
 $acciones = '<button type="button" class="mc-iconbtn mc-iconbtn--tinte" data-cl-abrir="dlg-cl-conectar" aria-label="Cómo llega el dato y aviso de datos" data-ds-tip="Cómo llega el dato y aviso de datos">' . UI::iconoDS('info', 20) . '</button>';
 
 UI::inicio('Licencias de Claude', 'claude_licencias');
-UI::cabecera('<span class="text-secondary">Licencias</span> de Claude',
+UI::cabecera('<span class="cl-titulo-ico" aria-hidden="true">' . UI::iconoDS('claude', 30) . '</span><span class="text-secondary">Licencias</span> de Claude',
     'Cuánto lleva gastado cada cuenta de la empresa en su semana y quién la está usando. Llega solo, una o dos veces al día.', $acciones);
 ?>
 <div class="ds cl">
