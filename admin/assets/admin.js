@@ -1218,6 +1218,11 @@ document.querySelectorAll('.nav-grupo').forEach((grupo) => {
 
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
+    // Con el menú desplegado, la fila del grupo plegado lo despliega (su título hace eso)
+    if (!document.documentElement.classList.contains('sb-collapsed') && grupo.classList.contains('plegado')) {
+      grupo.querySelector(':scope > .sidebar-label')?.click();
+      return;
+    }
     grupo.classList.contains('abierto') ? cerrar() : abrir();
   });
   document.addEventListener('click', (e) => { if (!panel.contains(e.target)) cerrar(); });

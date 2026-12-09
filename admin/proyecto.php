@@ -1247,6 +1247,12 @@ if ($conSprints) {
           <button class="btn-outline btn-meca btn-sm btn-neutro" title="Ver ese rango"><i class="fa-solid fa-filter"></i></button>
         </form>
         <?= $radVistas ?>
+        <?php // Crear sobre el kanban, como en el celular (verde: agregar) ?>
+        <?php if ($puedeTareas): ?>
+        <button type="button" class="btn-primary btn-meca btn-agregar btn-sm kb-nueva" onclick="document.getElementById('dlg-nueva-tarea').showModal()"><?= UI::iconoDS('mas', 16) ?> Nueva tarea</button>
+        <?php elseif ($puedePropia): ?>
+        <button type="button" class="btn-primary btn-meca btn-agregar btn-sm kb-nueva" data-act-abrir="dlg-act-propia"><?= UI::iconoDS('mas', 16) ?> Tarea propia</button>
+        <?php endif; ?>
       </div>
     </div>
     <?php if ($kbFiltro): ?>
@@ -1269,8 +1275,10 @@ if ($conSprints) {
       }
     ?>
     <div class="kanban" style="--pc:<?= $color ?>" data-estados='<?= e(json_encode($kbEstados, JSON_UNESCAPED_UNICODE)) ?>'<?= $kbFiltro ? ' data-filtrado="1"' : '' ?>>
-      <?php foreach (Catalogo::estadosTarea() as $k => [$label, $icono]): ?>
-      <div class="kb-col">
+      <?php $kbColores = (array)Config::get('estados_tarea');
+            foreach (Catalogo::estadosTarea() as $k => [$label, $icono]):
+              $kbTono = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($kbColores[$k]['color'] ?? '')) ? (string)$kbColores[$k]['color'] : '#64748B'; ?>
+      <div class="kb-col" style="--ec:<?= e($kbTono) ?>">
         <div class="kb-head estado-<?= $k ?>">
           <?= UI::icono($icono) ?> <?= e($label) ?>
           <span class="kb-count"><?= (int)$kbResumen[$k] ?></span>
@@ -1308,8 +1316,15 @@ if ($conSprints) {
                 </small>
                 <?php endif; ?>
               <?php endif; ?>
-              <?php if (!empty($t['fecha_limite'])): ?>
-              <small><i class="fa-regular fa-calendar"></i> <?= e($t['fecha_limite']) ?></small>
+              <?php if (!empty($t['fecha_limite'])):
+                  // Corta y con su color: vencida, hoy o en 2 días, más adelante, o ya completada
+                  $kbLim = (string)$t['fecha_limite'];
+                  $kbFal = (int)floor((strtotime($kbLim) - strtotime(date('Y-m-d'))) / 86400);
+                  $kbFin = in_array($t['estado'] ?? '', $finales, true);
+                  [$kbCls, $kbTxt] = $kbFin ? ['lista', $diaCorto($kbLim)]
+                      : ($kbFal < 0 ? ['vencida', 'Venció ' . $diaCorto($kbLim)]
+                      : ($kbFal === 0 ? ['hoy', 'Vence hoy'] : ($kbFal <= 2 ? ['pronto', $diaCorto($kbLim)] : ['ok', $diaCorto($kbLim)]))); ?>
+              <small class="kb-fecha kb-fecha--<?= $kbCls ?>" title="Fecha límite: <?= e(date('d/m/Y', strtotime($kbLim))) ?><?= !$kbFin && $kbFal > 0 ? ' · faltan ' . $kbFal . ($kbFal === 1 ? ' día' : ' días') : '' ?>"><?= UI::iconoDS($kbCls === 'vencida' ? 'alerta' : 'agenda', 13) ?><?= e($kbTxt) ?></small>
               <?php endif; ?>
               <?php
                 // Dependencias: las de OTRO equipo salen con su icono y color;

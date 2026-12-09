@@ -212,7 +212,7 @@ class UI
     // flotante con todos. Desplegada se ven en linea, como siempre.
     $enProyecto = str_starts_with($activo, 'proyecto-');
     ?>
-    <div class="nav-grupo <?= $enProyecto ? 'con-activo' : '' ?>">
+    <div class="nav-grupo <?= $enProyecto ? 'con-activo' : '' ?>" data-plegado="1"><?php /* empieza plegado (se ve su fila con el ícono); se abre con un clic y se recuerda */ ?>
       <span class="sidebar-label">Proyectos</span>
       <button type="button" class="sidebar-link nav-grupo-btn <?= $enProyecto ? 'active' : '' ?>"
               aria-expanded="false" title="Proyectos">

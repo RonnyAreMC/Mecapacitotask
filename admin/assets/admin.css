@@ -10908,3 +10908,38 @@ dialog.ds-modal.dlg-traspaso { width: min(720px, calc(100vw - 32px)); }
   .tr-par { grid-template-columns: 1fr; gap: 10px; }
   .tr-par__flecha { display: none; }
 }
+
+/* ===== Kanban con la colorimetría de sus estados (--ec: el color del estado, el de Ajustes) =====
+   Cada columna lleva un fondo suave de su color, el encabezado más fuerte y el contador lleno;
+   las tarjetas, el borde de su tono. Sin franjas. Las fechas, cortas y con su color. */
+.kanban { gap: 14px; }
+.kanban .kb-col { padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--ec, var(--pc)) 7%, var(--n-bg)); }
+.kanban .kb-head { padding: 10px 12px; border-radius: 13px; background: color-mix(in srgb, var(--ec, var(--pc)) 16%, var(--n-bg)); box-shadow: none;
+  font-size: .86rem; letter-spacing: 0; text-transform: none; }
+.kanban .kb-count { background: var(--ec, var(--pc)); color: #fff; box-shadow: none; font-weight: 800; }
+.kanban .kb-cards { padding: 2px; }
+.kanban .kb-card { border-color: color-mix(in srgb, var(--ec, var(--pc)) 22%, var(--n-bg)); box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+.kanban .kb-card:hover { border-color: color-mix(in srgb, var(--ec, var(--pc)) 55%, var(--n-bg)); box-shadow: 0 8px 18px color-mix(in srgb, var(--ec, var(--pc)) 14%, transparent); }
+.kanban .kb-cards.drag-over { border-color: color-mix(in srgb, var(--ec, var(--pc)) 50%, var(--n-bg)); background: color-mix(in srgb, var(--ec, var(--pc)) 10%, transparent); }
+.kb-meta { flex-wrap: wrap; row-gap: 6px; }
+.kb-meta small.kb-fecha { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kb-meta small.kb-fecha svg { flex: none; }
+.kb-meta small.kb-fecha--vencida { background: var(--danger-soft, #FDECEC); color: var(--danger-ink, #B42318); }
+.kb-meta small.kb-fecha--hoy { background: var(--col-warn-bg, #FEF3C7); color: var(--col-warn-fg, #92400E); }
+.kb-meta small.kb-fecha--pronto { background: color-mix(in srgb, var(--col-warn-bg, #FEF3C7) 70%, var(--n-bg)); color: var(--col-warn-fg, #92400E); }
+.kb-meta small.kb-fecha--ok { background: var(--tone-azul-bg, #E8F0FE); color: var(--tone-azul-fg, #1F63D6); }
+.kb-meta small.kb-fecha--lista { background: var(--tone-verde-bg, #E7F6EE); color: var(--tone-verde-fg, #0D7340); }
+.kb-meta small.kb-dia { padding: 2px 8px; border-radius: 999px; background: var(--tone-cian-bg, #E1F6FD); color: var(--tone-cian-fg, #04739B); font-weight: 700; }
+.kb-nueva { white-space: nowrap; }
+.kb-nueva svg { flex: none; }
+
+/* ===== Menú: un grupo plegado se ve como una fila con su ícono, su nombre y cuántos tiene
+   (antes quedaba solo el rótulo gris en mayúsculas). Un clic lo despliega (admin.js). ===== */
+html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .sidebar-label { display: none; }
+html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn { display: flex; width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn .nav-grupo-n { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; margin-left: auto; padding: 0 7px;
+  border-radius: 999px; background: var(--c-bg-hundido, #EEF2F7); color: var(--c-text-soft); font-size: .7rem; font-weight: 800; }
+html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 6px 0 8px;
+  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; opacity: .5; transform: rotate(-45deg); }
+html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn:not(:has(.nav-grupo-n))::after { margin-left: auto; }
