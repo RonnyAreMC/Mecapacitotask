@@ -518,9 +518,11 @@ final class CorreoMime
         if ($cs === '' || in_array($cs, ['utf-8', 'utf8', 'us-ascii', 'ascii'], true)) {
             return self::sinMojibake(mb_check_encoding($s, 'UTF-8') ? $s : (string)mb_convert_encoding($s, 'UTF-8', 'Windows-1252'));
         }
-        // Muchos programas declaran Latin-1 y mandan UTF-8: si los bytes son UTF-8 válido y traen
-        // acentos, se respetan tal cual (convertirlos otra vez volvía «creación» en «creaciÃ³n»)
-        if (in_array($cs, ['iso-8859-1', 'latin1', 'latin-1', 'windows-1252', 'cp1252', 'iso-8859-15'], true)
+        // Muchos programas declaran un juego de un byte (Latin-1, Windows-1250/1252/1258, ISO-8859-x…)
+        // y mandan UTF-8: si los bytes son UTF-8 válido y traen acentos, se respetan tal cual. Un texto
+        // de verdad en esos juegos casi nunca es UTF-8 válido. (Convertirlos otra vez volvía «creación»
+        // en «creaciÃ³n» y, declarado Windows-1258 como en un correo de la UAE, «José» en «JosĂ©».)
+        if (preg_match('/^(iso-?8859-\d+|latin-?\d|windows-\d{3,4}|cp-?\d{3,4}|koi8-[a-z]+|macintosh|mac-?roman|ibm\d+)$/', $cs)
             && preg_match('/[\x80-\xFF]/', $s) && mb_check_encoding($s, 'UTF-8')) {
             return self::sinMojibake($s);
         }
@@ -543,14 +545,20 @@ final class CorreoMime
      */
     public static function sinMojibake(string $s): string
     {
-        if (!preg_match('/[\x{00C2}-\x{00F4}]/u', $s)) return $s;
-        $siguiente = '[\x{0080}-\x{00BF}\x{0152}\x{0153}\x{0160}\x{0161}\x{0178}\x{017D}\x{017E}\x{0192}\x{02C6}\x{02DC}\x{2013}\x{2014}\x{2018}-\x{201A}\x{201C}-\x{201E}\x{2020}-\x{2022}\x{2026}\x{2030}\x{2039}\x{203A}\x{20AC}\x{2122}]';
+        if (!preg_match('/[\x{00C2}-\x{00F4}\x{0102}]/u', $s)) return $s;
+        // Lo que sigue a la primera letra: Latin-1 y Windows-1252 y, para el UTF-8 leído como
+        // Windows-1250/1258 («JosĂ©», «atenciĂł»), las letras de esas tablas en 0x80-0xBF
+        $siguiente = '[\x{0080}-\x{00BF}\x{0152}\x{0153}\x{0160}\x{0161}\x{0178}\x{017D}\x{017E}\x{0192}\x{02C6}\x{02DC}\x{2013}\x{2014}\x{2018}-\x{201A}\x{201C}-\x{201E}\x{2020}-\x{2022}\x{2026}\x{2030}\x{2039}\x{203A}\x{20AC}\x{2122}'
+            . '\x{02C7}\x{02D8}\x{0141}\x{0104}\x{015E}\x{017B}\x{02DB}\x{0142}\x{0105}\x{015F}\x{013D}\x{02DD}\x{013E}\x{017C}\x{0164}\x{0165}\x{0179}\x{017A}]';
         // Cada letra vuelve a su byte: las de Windows-1252 (€, “, ™…) por su tabla; el resto (incluidos
         // los 0x81, 0x8D, 0x8F, 0x90 y 0x9D que Windows-1252 no tiene) por su número
         static $cp1252 = ['€' => 0x80, '‚' => 0x82, 'ƒ' => 0x83, '„' => 0x84, '…' => 0x85, '†' => 0x86, '‡' => 0x87, 'ˆ' => 0x88, '‰' => 0x89,
             'Š' => 0x8A, '‹' => 0x8B, 'Œ' => 0x8C, 'Ž' => 0x8E, '‘' => 0x91, '’' => 0x92, '“' => 0x93, '”' => 0x94, '•' => 0x95, '–' => 0x96,
-            '—' => 0x97, '˜' => 0x98, '™' => 0x99, 'š' => 0x9A, '›' => 0x9B, 'œ' => 0x9C, 'ž' => 0x9E, 'Ÿ' => 0x9F];
-        $r = preg_replace_callback('/[\x{00C2}-\x{00F4}]' . $siguiente . '{1,3}/u', function ($m) use ($cp1252) {
+            '—' => 0x97, '˜' => 0x98, '™' => 0x99, 'š' => 0x9A, '›' => 0x9B, 'œ' => 0x9C, 'ž' => 0x9E, 'Ÿ' => 0x9F,
+            // Windows-1250/1258: la «Ă» es el byte 0xC3 (el que abre á, é, í, ó, ú y ñ) y estas, sus continuaciones
+            'Ă' => 0xC3, 'ˇ' => 0xA1, '˘' => 0xA2, 'Ł' => 0xA3, 'Ą' => 0xA5, 'Ş' => 0xAA, 'Ż' => 0xAF, '˛' => 0xB2, 'ł' => 0xB3,
+            'ą' => 0xB9, 'ş' => 0xBA, 'Ľ' => 0xBC, '˝' => 0xBD, 'ľ' => 0xBE, 'ż' => 0xBF, 'Ť' => 0x8D, 'ť' => 0x9D, 'Ź' => 0x8F, 'ź' => 0x9F];
+        $r = preg_replace_callback('/[\x{00C2}-\x{00F4}\x{0102}]' . $siguiente . '{1,3}/u', function ($m) use ($cp1252) {
             $b = '';
             foreach (mb_str_split($m[0], 1, 'UTF-8') as $ch) {
                 $n = $cp1252[$ch] ?? mb_ord($ch, 'UTF-8');
@@ -562,7 +570,7 @@ final class CorreoMime
         $r = is_string($r) ? $r : $s;
         // La «í» rota es «Ã» más un guion invisible (U+00AD) que muchos programas se comen:
         // queda «dÃas», «tÃtulos», «aquÃ». Una «Ã» sola pegada a minúsculas solo puede ser «í»
-        $r2 = preg_replace('/(?<=\p{Ll})\x{00C3}(?=\p{Ll}|[^\p{L}]|$)/u', 'í', $r);
+        $r2 = preg_replace('/(?<=\p{Ll})[\x{00C3}\x{0102}](?=\p{Ll}|[^\p{L}]|$)/u', 'í', $r);
         return is_string($r2) ? $r2 : $r;
     }
 
@@ -853,7 +861,7 @@ final class CorreoHtml
         // Tildes rotas que vienen como entidades («Acad&Atilde;&copy;mico»): ya decodificadas en el
         // árbol, se arreglan en cada texto (y al guardarse vuelven a escaparse solas)
         foreach ((new DOMXPath($doc))->query('//text()') ?: [] as $tn) {
-            if (preg_match('/[\x{00C2}-\x{00F4}]/u', (string)$tn->nodeValue)) $tn->nodeValue = CorreoMime::sinMojibake((string)$tn->nodeValue);
+            if (preg_match('/[\x{00C2}-\x{00F4}\x{0102}]/u', (string)$tn->nodeValue)) $tn->nodeValue = CorreoMime::sinMojibake((string)$tn->nodeValue);
         }
 
         foreach (self::FUERA as $tag) {

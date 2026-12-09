@@ -198,10 +198,25 @@ final class CorreoCopias
         return str_contains($txt, $q);
     }
 
+    /**
+     * El asunto y el remitente se guardaron como se leyeron al llegar: si venían mal
+     * declarados («JosĂ©», «creaciÃ³n»), se reparan al mostrarlos (el cuerpo se relee del original).
+     */
+    private static function limpio(string $s): string
+    {
+        return class_exists('CorreoMime') ? CorreoMime::sinMojibake($s) : $s;
+    }
+
+    private static function deLimpio(array $de): array
+    {
+        if (isset($de['nombre'])) $de['nombre'] = self::limpio((string)$de['nombre']);
+        return $de;
+    }
+
     /** Un correo guardado que ya no está en el servidor, como fila de la lista. */
     public static function item(array $f): array
     {
-        return ['uid' => (int)$f['uid'], 'de' => (array)$f['de'], 'para' => (array)$f['para'], 'asunto' => (string)$f['asunto'],
+        return ['uid' => (int)$f['uid'], 'de' => self::deLimpio((array)$f['de']), 'para' => (array)$f['para'], 'asunto' => self::limpio((string)$f['asunto']),
                 'fecha' => (int)$f['fecha'], 'leido' => !empty($f['leido']), 'marcado' => false,
                 'adjunto' => !empty($f['adjuntos']), 'tam' => (int)$f['tam'], 'guardado' => true,
                 // Para los íconos de la lista (PDF, Excel, imagen…)
@@ -246,7 +261,7 @@ final class CorreoCopias
             $m = ['texto' => $aviso, 'html' => null, 'adjuntos' => [], 'responder_a' => [], 'referencias' => '', 'texto_cita' => ''];
         }
         return [
-            'uid' => $uid, 'asunto' => (string)$f['asunto'], 'de' => [(array)$f['de']], 'para' => (array)$f['para'], 'cc' => (array)$f['cc'],
+            'uid' => $uid, 'asunto' => self::limpio((string)$f['asunto']), 'de' => [self::deLimpio((array)$f['de'])], 'para' => (array)$f['para'], 'cc' => (array)$f['cc'],
             'fecha' => (int)$f['fecha'], 'message_id' => (string)$f['message_id'], 'guardado' => (int)$f['guardado'],
             'copia' => true, 'solo_cabecera' => $crudo === '',
         ] + $m;
