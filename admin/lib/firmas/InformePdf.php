@@ -1,6 +1,6 @@
 <?php
 /**
- * El PDF del informe semanal de actividades (lib/firmas/InformeSemanal.php),
+ * El PDF del informe mensual de actividades (lib/firmas/InformeSemanal.php),
  * con el formato de los informes de InnoTech: logo arriba, la ficha de
  * memorando (Para, De, Informe, Emisión, Asunto), los números de la semana en
  * recuadros, tablas con encabezado azul InnoTech y la franja con la dirección
@@ -39,7 +39,7 @@ final class InformePdf
     {
         $p = new self($c);
         $p->dibujar();
-        return PdfFirmas::nuevo($p->paginas, $p->imagenes, 'Informe semanal de actividades - ' . ($c['persona'] ?? ''));
+        return PdfFirmas::nuevo($p->paginas, $p->imagenes, 'Informe mensual de actividades - ' . ($c['persona'] ?? ''));
     }
 
     private function __construct(array $c)
@@ -65,7 +65,7 @@ final class InformePdf
             'De:'      => trim(($c['persona'] ?? '') . (($c['cargo'] ?? '') !== '' ? "\n" . $c['cargo'] : '')),
             'Informe:' => (string)($c['codigo'] ?? ''),
             'Emisión:' => (string)($c['elaborado'] ?? ''),
-            'Asunto:'  => 'Informe semanal de actividades · semana ' . ($c['semana'] ?? '') . (($c['equipo'] ?? '') !== '' ? ' · ' . $c['equipo'] : ''),
+            'Asunto:'  => 'Informe mensual de actividades · ' . ($c['semana'] ?? '') . (($c['equipo'] ?? '') !== '' ? ' · ' . $c['equipo'] : ''),
         ], fn($v) => trim((string)$v) !== '');
         $col = 82;
         foreach ($ficha as $et => $v) {
@@ -86,13 +86,13 @@ final class InformePdf
             $this->y -= $alto;
         }
         $this->y -= 26;
-        $this->texto($this->x0, $this->y, 'Informe semanal de actividades', 18, true, self::AZUL);
+        $this->texto($this->x0, $this->y, 'Informe mensual de actividades', 18, true, self::AZUL);
         $this->y -= 16;
-        $this->texto($this->x0, $this->y, 'Semana ' . ($c['semana'] ?? '') . ' · datos registrados en InnoTech Hub', 9.5, false, self::GRIS);
+        $this->texto($this->x0, $this->y, 'Periodo ' . ($c['semana'] ?? '') . ' · datos registrados en InnoTech Hub', 9.5, false, self::GRIS);
         $this->y -= 24;
 
         // 1. Resumen: los números y el resumen corto
-        $this->titulo('Resumen de la semana');
+        $this->titulo('Resumen del mes');
         // Las cifras como en el formato InnoTech: celdas F2F5F9 separadas en blanco, sin raya,
         // el número centrado en negrita con su color y la etiqueta en gris debajo
         $reuC = (int)($k['reu_conv'] ?? 0);
@@ -124,7 +124,7 @@ final class InformePdf
         if (!empty($c['sin_commits'])) {
             // UX/UI o correo UBE/ITB: la sección no va
         } elseif (!$porProy) {
-            $this->parrafo((string)($c['commits_nota'] ?? 'No se registraron commits esta semana en los repositorios de sus proyectos.'), self::GRIS);
+            $this->parrafo((string)($c['commits_nota'] ?? 'No se registraron commits este mes en los repositorios de sus proyectos.'), self::GRIS);
         } else {
             $this->tabla([['Proyecto', 0.34], ['Repositorio', 0.36], ['Commits', 0.12, 'der'], ['Último', 0.18, 'der']],
                 array_map(fn($p) => [$p['proyecto'], $p['repos'], (string)$p['commits'], $p['ultimo']], $porProy));
@@ -141,7 +141,7 @@ final class InformePdf
         $this->titulo('Tareas realizadas');
         $acts = array_values(array_filter((array)($c['actividades'] ?? []), fn($a) => !str_starts_with((string)($a['origen'] ?? ''), 'Requerimiento')));
         if (!$acts) {
-            $this->parrafo('Sin tareas asignadas cerradas en el Hub esta semana.', self::GRIS);
+            $this->parrafo('Sin tareas asignadas cerradas en el Hub este mes.', self::GRIS);
         } else {
             $this->tabla([['N.º', 0.07], ['Tarea', 0.53], ['Proyecto', 0.25], ['Terminada', 0.15, 'der']],
                 array_map(fn($i, $a) => [(string)($i + 1), $a['actividad'], $a['origen'], $a['fecha']], array_keys($acts), $acts));
@@ -171,7 +171,7 @@ final class InformePdf
         $reu = (array)($c['reuniones'] ?? []);
         $this->titulo('Cumplimiento de reuniones');
         if (!$reu) {
-            $this->parrafo('No tuvo reuniones agendadas en el Hub esta semana.', self::GRIS);
+            $this->parrafo('No tuvo reuniones agendadas en el Hub este mes.', self::GRIS);
         } else {
             $asis = count(array_filter($reu, fn($r) => !empty($r['asistio'])));
             $this->parrafo('Ingresó a ' . $asis . ' de ' . count($reu) . ' reuniones agendadas (' . round(100 * $asis / count($reu)) . ' %). '
@@ -217,7 +217,7 @@ final class InformePdf
             }
             $t = PdfFirmas::winAnsi('Página ' . ($i + 1) . ' de ' . $n);
             $this->textoW($this->x0 + $this->ancho - PdfFirmas::ancho($t, 7.5), 74, $t, 7.5, false, self::GRIS);
-            $this->texto($this->x0, 74, 'Informe semanal de actividades · ' . ($c['persona'] ?? '') . (($c['codigo'] ?? '') !== '' ? ' · ' . $c['codigo'] : ''), 7.5, false, self::GRIS);
+            $this->texto($this->x0, 74, 'Informe mensual de actividades · ' . ($c['persona'] ?? '') . (($c['codigo'] ?? '') !== '' ? ' · ' . $c['codigo'] : ''), 7.5, false, self::GRIS);
             $pg['contenido'] .= $this->ops;
         }
         unset($pg);
@@ -327,7 +327,7 @@ final class InformePdf
             $lh = $lw * $im['h'] / $im['w'];
             $this->ops .= 'q ' . PdfFirmas::n($lw) . ' 0 0 ' . PdfFirmas::n($lh) . ' ' . PdfFirmas::n($this->x0) . ' ' . PdfFirmas::n($top - $lh) . ' cm /Logo Do Q' . "\n";
         }
-        $t = PdfFirmas::winAnsi('Informe semanal de actividades');
+        $t = PdfFirmas::winAnsi('Informe mensual de actividades');
         $this->textoW($this->x0 + $this->ancho - PdfFirmas::ancho($t, 8.5, true), $top - 14, $t, 8.5, true, self::AZUL);
         if (($this->c['codigo'] ?? '') !== '') {
             $cod = PdfFirmas::winAnsi((string)$this->c['codigo']);

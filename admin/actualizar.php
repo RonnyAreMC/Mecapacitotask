@@ -274,16 +274,16 @@ function actualizarPanel(array $opc): void
         'lib/firmas/Sello.php'       => ['function registrar', 'function verificar', 'informes_sello'],
         'firma.php'                  => ['dlg-historial', 'dlg-observar', 'data-fd-visor', 'Firmar y enviar', 'f-olvidar-cert'],
         'firma_archivo.php'          => ['registrarDescarga', 'rutaFirmaUsada'],
-        'firmas_param.php'           => ['modalCoordinacion', 'data-fc-editar', 'panel-informes', 'avatarStack', 'fp-banda', 'dlg-catalogo'],
+        'firmas_param.php'           => ['modalCoordinacion', 'data-fc-editar', 'panel-informes', 'avatarStack', 'fp-banda', 'dlg-catalogo', 'Informes mensuales'],
         'assets/firmas.css'          => ['.fd-masiva__bar', '.fd-hist__linea', '.fd-vw__barra', '.fp-coords', '.fd-obs', '.fd-inf', '.fd-firmando', '.fi-just'],
         'assets/firmas.js'           => ['data-fd-visor', 'data-fd-firmar', 'data-fd-hist', 'data-fd-coord', 'data-mf-form', 'fd-firmando', 'data-fd-espera', 'data-fi-just-agregar'],
         'lib/firmas/PdfFirmas.php'   => ['function firmarDigital', 'function reemplazarPaginas', 'function nuevo(', 'ANCHOS_B', 'apariencia', 'function anchoMono'],
         'lib/firmas/Qr.php'          => ['function matriz', 'function penalidad'],
         'lib/firmas/HojaFirmas.php'  => ['Firmado electrónicamente', '$this->rects', 'function sello', 'Fecha: '],
         'lib/firmas/Firmas.php'      => ['Sello::registrar', 'function firmarElectronica', 'function coordinaciones', 'function cargoDe', 'function recordarCert', 'observadores', 'function sesionCert', 'function textoQr', 'hoja_sha'],
-        'lib/firmas/firmas_ui.php'   => ['complementarias', 'data-mf-tipo', 'function modalCoordinacion', 'function modalInformes', 'function modalInforme(', 'data-fd-coords', 'function modalCatalogo'],
-        'lib/firmas/InformeSemanal.php' => ['complementariasDe', 'quitadas', 'function tick', 'function generar', 'coordinacionDe', 'function commits(', 'function reuniones(', 'function catalogo('],
-        'lib/firmas/InformePdf.php'  => ['Actividades complementarias', 'Informe semanal de actividades', 'function tabla', 'innotech-logo.png', 'Cumplimiento de reuniones', 'Reuniones con ingreso', 'BORDE', 'Justificaciones y observaciones'],
+        'lib/firmas/firmas_ui.php'   => ['complementarias', 'data-mf-tipo', 'dia_mes', 'function modalCoordinacion', 'function modalInformes', 'function modalInforme(', 'data-fd-coords', 'function modalCatalogo'],
+        'lib/firmas/InformeSemanal.php' => ['complementariasDe', 'quitadas', "date('Y-m', ", 'dia_mes', 'function tick', 'function generar', 'coordinacionDe', 'function commits(', 'function reuniones(', 'function catalogo('],
+        'lib/firmas/InformePdf.php'  => ['Actividades complementarias', 'Informe mensual de actividades', 'Resumen del mes', 'function tabla', 'innotech-logo.png', 'Cumplimiento de reuniones', 'Reuniones con ingreso', 'BORDE', 'Justificaciones y observaciones'],
     ];
     $viejos = [];
     foreach ($marcas as $f => $buscar) {

@@ -98,6 +98,7 @@ final class InformeSemanal
             'revisores' => $rev,
             'avisar'    => array_values(array_unique(array_map('intval', (array)($c['avisar'] ?? [])))),
             'dia'       => max(1, min(5, (int)($c['dia'] ?? 5))),
+            'dia_mes'   => max(1, min(28, (int)($c['dia_mes'] ?? 1))),
             'hora'      => preg_match('/^\d{2}:\d{2}$/', $hora) ? $hora : '16:00',
             'ia'        => !array_key_exists('ia', $c) || !empty($c['ia']),
         ];
@@ -109,22 +110,25 @@ final class InformeSemanal
         Config::guardar(['informes' => array_replace((array)(Config::get('informes') ?? []), $c)]);
     }
 
-    /** La semana de esa fecha: clave ISO, lunes, viernes y el texto «del 23 al 27 de noviembre de 2026». */
+    /**
+     * El PERIODO (mensual) de esa fecha: clave «2026-11», el primer y último día del
+     * mes, y el texto «del 1 al 30 de noviembre de 2026». Se conserva el nombre
+     * semana() y las claves lunes/viernes (= inicio/fin del mes) para no romper a
+     * quien lo usa. El informe de actividades es mensual (lo pidió gerencia).
+     */
     public static function semana(?int $t = null): array
     {
         $t ??= time();
-        $lunes = strtotime(date('Y-m-d', $t) . ' -' . ((int)date('N', $t) - 1) . ' days');
-        $viernes = strtotime(date('Y-m-d', $lunes) . ' +4 days');
-        $clave = date('o-\WW', $lunes);
-        // El primer informe junta dos semanas: desde el día de arranque (Config 'informes' → primer_desde)
-        $desde = $lunes;
-        $c = (array)(Config::get('informes') ?? []);
-        if (($c['primera'] ?? '') === $clave && ($d = strtotime((string)($c['primer_desde'] ?? ''))) && $d < $lunes) $desde = $d;
-        [$texto, $corto] = self::rango($desde, $viernes);
+        $ini = strtotime(date('Y-m-01', $t));
+        $finMes = strtotime(date('Y-m-t', $t));
+        $hoy = strtotime(date('Y-m-d'));
+        $hasta = min($finMes, $hoy);   // el mes en curso llega hasta hoy
+        [$texto, $corto] = self::rango($ini, $finMes);
         return [
-            'clave' => $clave, 'desde' => date('Y-m-d', $desde), 'lunes' => date('Y-m-d', $lunes),
-            'hasta' => date('Y-m-d', strtotime(date('Y-m-d', $lunes) . ' +6 days')),
-            'viernes' => date('Y-m-d', $viernes), 'texto' => $texto, 'corto' => $corto,
+            'clave' => date('Y-m', $ini), 'desde' => date('Y-m-d', $ini), 'lunes' => date('Y-m-d', $ini),
+            'hasta' => date('Y-m-d', $hasta), 'viernes' => date('Y-m-d', $finMes), 'fin_mes' => date('Y-m-d', $finMes),
+            'mes' => self::MESES[(int)date('n', $ini) - 1] . ' de ' . date('Y', $ini),
+            'texto' => $texto, 'corto' => $corto,
         ];
     }
 
@@ -148,19 +152,14 @@ final class InformeSemanal
     public static function arrancaron(string $clave): bool
     {
         $primera = (string)(((array)(Config::get('informes') ?? []))['primera'] ?? '');
-        return $primera === '' || strcmp($clave, $primera) >= 0;
+        if ($primera === '' || !preg_match('/^\d{4}-\d{2}$/', $primera)) return true;   // sin arranque mensual configurado
+        return strcmp($clave, $primera) >= 0;
     }
 
     /** El primer informe: [semana de arranque, «viernes 4 de diciembre»]. null si no hay arranque pendiente. */
     public static function primerInforme(): ?array
     {
-        $c = self::conf();
-        $primera = (string)(((array)(Config::get('informes') ?? []))['primera'] ?? '');
-        if ($primera === '' || self::arrancaron(self::semana()['clave'])) return null;
-        $lunes = strtotime(str_replace('-', '', $primera));
-        if (!$lunes) return null;
-        $dia = strtotime(date('Y-m-d', $lunes) . ' +' . ($c['dia'] - 1) . ' days');
-        return [self::semana($lunes), mb_strtolower(self::DIAS[$c['dia']]) . ' ' . (int)date('j', $dia) . ' de ' . self::MESES[(int)date('n', $dia) - 1]];
+        return null;   // el informe es mensual: no hay arranque especial
     }
 
     /**
@@ -203,7 +202,7 @@ final class InformeSemanal
     /** Las actividades complementarias de esa persona en la semana del informe (clave «2026-W48»), al día. */
     private static function complementariasDe(int $uid, string $clave): ?array
     {
-        if ($uid <= 0 || !self::conActividades() || !preg_match('/^\d{4}-W\d{2}$/', $clave) || !($ts = strtotime($clave))) return null;
+        if ($uid <= 0 || !self::conActividades() || !preg_match('/^\d{4}-\d{2}$/', $clave) || !($ts = strtotime($clave . '-01'))) return null;
         $sem = self::semana($ts);
         return Actividades::paraInforme($uid, $sem['desde'], $sem['hasta']);
     }
@@ -385,7 +384,7 @@ final class InformeSemanal
         if ($nR) $partes[] = 'atendí ' . $nR . ($nR === 1 ? ' requerimiento suelto' : ' requerimientos sueltos');
         $nA = count($d['complementarias'] ?? []);
         if ($nA) $partes[] = 'registré ' . $nA . ($nA === 1 ? ' actividad complementaria' : ' actividades complementarias');
-        $base = 'Durante la semana ' . $sem['texto'] . ' ' . ($partes ? implode(', ', array_slice($partes, 0, -1)) . (count($partes) > 1 ? ' y ' : '') . end($partes) : 'no cerré actividades registradas en el Hub')
+        $base = 'En ' . ($sem['mes'] ?? $sem['texto']) . ', ' . ($partes ? implode(', ', array_slice($partes, 0, -1)) . (count($partes) > 1 ? ' y ' : '') . end($partes) : 'no cerré actividades registradas en el Hub')
             . '.' . ($reu ? ' Ingresé a ' . $asis . ' de ' . count($reu) . ' reuniones agendadas.' : '')
             . (count($d['curso']) ? ' Sigo con ' . count($d['curso']) . (count($d['curso']) === 1 ? ' pendiente' : ' pendientes') . ' en curso.' : '');
         $pend = array_map(fn($c) => $c['titulo'] . ($c['origen'] !== '' ? ' (' . $c['origen'] . ')' : '') . ($c['limite'] !== '' ? ' · entrega ' . date('d/m', strtotime($c['limite'])) : ''), array_slice($d['curso'], 0, 8));
@@ -426,7 +425,7 @@ final class InformeSemanal
     {
         $sem ??= self::semana();
         if ($ya = self::deLaSemana((int)$m['id'], $sem['clave'])) return $ya + ['_ya' => true];
-        if (!self::arrancaron($sem['clave']) && ($pi = self::primerInforme())) return 'Los informes semanales arrancan el ' . $pi[1] . ' (el primero junta esta semana y la siguiente).';
+        if (!self::arrancaron($sem['clave']) && ($pi = self::primerInforme())) return 'Los informes mensuales todavía no arrancan.';
         $conf = self::conf();
         $d = self::datos($m, $sem);
         $red = self::redactar($m, $sem, $d, $conf['ia']);
@@ -443,7 +442,7 @@ final class InformeSemanal
         $contenido = [
             'org' => (string)(Config::get('titulo') ?: 'InnoTech'), 'persona' => (string)$m['nombre'], 'cargo' => Firmas::cargoDe($m),
             'equipo' => (string)($coord['nombre'] ?? ($eqs[$eq][0] ?? '')), 'semana' => $sem['texto'], 'elaborado' => date('d/m/Y'),
-            'codigo' => 'IS-' . str_replace('-W', '-S', $sem['clave']) . '-' . (int)$m['id'],
+            'codigo' => 'IM-' . $sem['clave'] . '-' . (int)$m['id'],
             'para' => $ultimo ? ['nombre' => Firmas::nombre($ultimo['uid']), 'cargo' => $ultimo['cargo']] : [],
             'kpi' => (!empty($d['sin_commits']) ? [] : ['commits' => $nC, 'proyectos' => count($d['commits_proyecto'])]) + ['tareas' => (int)$d['n_tareas'], 'curso' => count($d['curso']),
                       'reqs' => (int)$d['n_reqs'], 'compl' => count($d['complementarias'] ?? []), 'reu_conv' => count($d['reuniones']), 'reu_asis' => count(array_filter($d['reuniones'], fn($r) => $r['asistio']))],
@@ -453,26 +452,26 @@ final class InformeSemanal
             'reqs' => $d['reqs'], 'reuniones' => $d['reuniones'],
             'observaciones' => $red['observaciones'], 'ia' => $red['ia'],
         ];
-        $archivo = 'Informe semanal ' . $m['nombre'] . ' ' . $sem['clave'] . '.pdf';
+        $archivo = 'Informe mensual ' . $m['nombre'] . ' ' . $sem['clave'] . '.pdf';
         try {
             $subida = self::pdf($contenido, $archivo);
         } catch (\Throwable $e) {
             return 'No se pudo armar el PDF del informe: ' . $e->getMessage();
         }
         $firmantes = array_map(fn($f) => $f + ['estado' => 'pendiente', 'fecha' => '', 'ip' => '', 'png' => '', 'nombre' => '', 'motivo' => ''], $firmantes);
-        $doc = Firmas::crear($m, 'Informe semanal de actividades · ' . $m['nombre'] . ' · ' . $sem['corto'], $subida, $firmantes, false, [
+        $doc = Firmas::crear($m, 'Informe mensual de actividades · ' . $m['nombre'] . ' · ' . $sem['corto'], $subida, $firmantes, false, [
             'tipo' => 'informe', 'semana' => $sem['clave'], 'persona' => (int)$m['id'], 'contenido' => $contenido,
             'observadores' => array_values(array_diff($conf['avisar'], [(int)$m['id']])),
         ], $por > 0 ? ['id' => $por] : ['id' => 0]);
         $revs = array_map(fn($r) => Firmas::nombre($r['uid']), array_slice($firmantes, 1));
         $url = 'firma.php?id=' . $doc['id'];
         if (class_exists('Notif')) {
-            Notif::crear([(int)$m['id']], 'firma', 'Tu informe semanal está listo', 'Revísalo y fírmalo' . ($revs ? ': se envía a ' . implode(' y ', $revs) : ''), $url, 0);
+            Notif::crear([(int)$m['id']], 'firma', 'Tu informe mensual está listo', 'Revísalo y fírmalo' . ($revs ? ': se envía a ' . implode(' y ', $revs) : ''), $url, 0);
         }
         if (class_exists('Mailer')) {
-            Mailer::avisoFirma($m, 'Tu informe semanal: ' . $sem['corto'], 'Tu informe semanal está listo',
-                'armamos tu informe de actividades de la semana ' . e($sem['texto']) . ' con lo que registraste en el Hub. Revísalo, corrige lo que haga falta y fírmalo.',
-                ['Documento' => 'Informe semanal de actividades', 'Semana' => $sem['texto'], 'Commits' => (string)$nC, 'Tareas cerradas' => (string)$d['n_tareas']]
+            Mailer::avisoFirma($m, 'Tu informe mensual: ' . $sem['corto'], 'Tu informe mensual está listo',
+                'armamos tu informe de actividades de ' . e($sem['mes'] ?? $sem['texto']) . ' con lo que registraste en el Hub. Revísalo, corrige lo que haga falta y fírmalo.',
+                ['Documento' => 'Informe mensual de actividades', 'Periodo' => $sem['texto'], 'Commits' => (string)$nC, 'Tareas cerradas' => (string)$d['n_tareas']]
                 + (($nCompl = count($d['complementarias'] ?? [])) ? ['Actividades complementarias' => (string)$nCompl] : []) + ['Lo firman después' => implode(' y ', $revs)],
                 '', $url, '#2B76F7', 'Revisar y firmar');
         }
@@ -555,14 +554,11 @@ final class InformeSemanal
     {
         $c = self::conf();
         if (!$c['activo'] || !$c['personas']) return '';
-        $sem = self::semana();
-        if (!self::arrancaron($sem['clave'])) return '';   // todavía no: el primero sale en la semana de arranque
-        $momento = strtotime($sem['lunes'] . ' +' . ($c['dia'] - 1) . ' days ' . $c['hora']);
+        // Se arma el día dia_mes del mes, a la hora; cubre el MES ANTERIOR (ya cerrado)
+        $momento = strtotime(date('Y-m-', time()) . sprintf('%02d', $c['dia_mes']) . ' ' . $c['hora']);
         if (time() < $momento) return '';
-        if (class_exists('Feriados') && Feriados::hoy() !== '' && date('Y-m-d') === date('Y-m-d', $momento)) {
-            // Feriado: se arma el siguiente día hábil (o el lunes, con la semana que pasó)
-            return '';
-        }
+        $sem = self::semana(strtotime('first day of last month 12:00'));
+        if (!self::arrancaron($sem['clave'])) return '';
         $intentos = self::intentos();
         $miembros = (new MiembroRepo())->mapa();
         foreach ($c['personas'] as $uid) {
@@ -574,9 +570,9 @@ final class InformeSemanal
             if (is_string($r)) {
                 $intentos[$k] = ($intentos[$k] ?? 0) + 1;
                 self::intentos($intentos);
-                return 'informe semanal de ' . $m['nombre'] . ': ' . $r;
+                return 'informe mensual de ' . $m['nombre'] . ': ' . $r;
             }
-            return 'informe semanal de ' . $m['nombre'] . ' listo (documento ' . $r['id'] . ')';
+            return 'informe mensual de ' . $m['nombre'] . ' listo (documento ' . $r['id'] . ')';
         }
         return '';
     }

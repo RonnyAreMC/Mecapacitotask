@@ -267,15 +267,15 @@ final class FirmasUI
     <input type="hidden" name="accion" value="informes_conf">
     <header class="ds-modal__head">
       <span class="mc-tile mc-tile--sm mc-tile--azul"><?= UI::iconoDS('reportes', 18) ?></span>
-      <div><h2 class="ds-modal__title" id="dlg-informes-t">Informes semanales</h2>
-        <p class="ds-modal__sub">Cada semana el Hub arma el informe de actividades de cada persona con lo que registró. Lo revisa, lo firma y sigue a quienes elijas.</p></div>
+      <div><h2 class="ds-modal__title" id="dlg-informes-t">Informes mensuales</h2>
+        <p class="ds-modal__sub">Cada mes el Hub arma el informe de actividades de cada persona con lo que registró en el mes anterior. Lo revisa, lo firma y sigue a quienes elijas.</p></div>
       <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
     </header>
     <div class="ds-modal__body fi-cuerpo">
-      <?= UI::checkDS('activo', $c['activo'], 'Armar los informes cada semana', 'Si lo apagas, no se arman solos; igual puedes generarlos a mano.') ?>
+      <?= UI::checkDS('activo', $c['activo'], 'Armar los informes cada mes', 'Si lo apagas, no se arman solos; igual puedes generarlos a mano.') ?>
       <div class="ds-modal__fila">
-        <div class="mc-field"><span class="mc-field__label">Día</span>
-          <?= UI::selectDS('dia', array_map('strval', InformeSemanal::DIAS), (string)$c['dia'], ['tam' => 'md', 'aria' => 'Día de la semana']) ?></div>
+        <div class="mc-field"><span class="mc-field__label">Día del mes</span>
+          <?= UI::selectDS('dia_mes', array_combine(range(1, 28), array_map(fn($d) => 'Día ' . $d, range(1, 28))), (string)$c['dia_mes'], ['tam' => 'md', 'aria' => 'Día del mes']) ?></div>
         <div class="mc-field"><label class="mc-field__label" for="fi-hora">Hora</label>
           <div class="mc-input"><input class="mc-input__control" id="fi-hora" type="time" name="hora" value="<?= e($c['hora']) ?>" required></div></div>
       </div>
@@ -328,7 +328,7 @@ final class FirmasUI
     <header class="ds-modal__head">
       <span class="mc-tile mc-tile--sm mc-tile--azul"><?= UI::iconoDS('categoria', 18) ?></span>
       <div><h2 class="ds-modal__title" id="dlg-catalogo-t">Catálogo de justificaciones</h2>
-        <p class="ds-modal__sub">Lo que cada persona elige al corregir su informe semanal. Un motivo por línea; los informes que ya lo usan lo conservan aunque lo quites.</p></div>
+        <p class="ds-modal__sub">Lo que cada persona elige al corregir su informe mensual. Un motivo por línea; los informes que ya lo usan lo conservan aunque lo quites.</p></div>
       <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
     </header>
     <div class="ds-modal__body fi-cuerpo">
@@ -347,7 +347,7 @@ final class FirmasUI
         return (string)ob_get_clean();
     }
 
-    /** Corregir el informe semanal: resumen, otras actividades, pendientes, justificaciones (del catálogo) y observaciones. */
+    /** Corregir el informe mensual: resumen, otras actividades, pendientes, justificaciones (del catálogo) y observaciones. */
     public static function modalInforme(array $doc): string
     {
         $c = (array)($doc['contenido'] ?? []);
@@ -385,7 +385,7 @@ final class FirmasUI
     <header class="ds-modal__head">
       <span class="mc-tile mc-tile--sm mc-tile--azul"><?= UI::iconoDS('editar-cuadro', 18) ?></span>
       <div><h2 class="ds-modal__title" id="dlg-informe-t">Corregir el informe</h2>
-        <p class="ds-modal__sub">Semana <?= e((string)($c['semana'] ?? '')) ?>. Al guardar se vuelve a armar el PDF.</p></div>
+        <p class="ds-modal__sub">Periodo <?= e((string)($c['semana'] ?? '')) ?>. Al guardar se vuelve a armar el PDF.</p></div>
       <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
     </header>
     <div class="ds-modal__body">

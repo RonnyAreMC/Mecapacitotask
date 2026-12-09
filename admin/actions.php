@@ -6237,6 +6237,7 @@ switch ($accion) {
             'revisores' => $revI,
             'avisar'    => array_values(array_unique(array_filter(array_map('intval', (array)($_POST['avisar'] ?? []))))),
             'dia'       => max(1, min(5, (int)($_POST['dia'] ?? 5))),
+            'dia_mes'   => max(1, min(28, (int)($_POST['dia_mes'] ?? 1))),
             'hora'      => $horaI,
             'ia'        => !empty($_POST['ia']),
         ]);

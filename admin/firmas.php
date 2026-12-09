@@ -31,7 +31,7 @@ $tabs = [
     'creados'  => ['Creados por ti', 'enviar', array_values(array_filter($docs, fn($d) => (int)($d['creado_por'] ?? 0) === $uid))],
     'todos'    => [Auth::esAdmin() ? 'Todos' : 'Donde participas', 'documento', $docs],
 ];
-if ($hagoInforme || $misInformes) $tabs['informes'] = ['Mis informes semanales', 'reportes', $misInformes];
+if ($hagoInforme || $misInformes) $tabs['informes'] = ['Mis informes mensuales', 'reportes', $misInformes];
 $pedida = (string)($_GET['tab'] ?? '');
 $activa = isset($tabs[$pedida]) ? $pedida : ($tabs['turno'][2] ? 'turno' : ($tabs['creados'][2] ? 'creados' : 'todos'));
 
@@ -98,7 +98,9 @@ $filaInforme = function (array $d, int $i) use ($avatares, $semInf): string {
     $url = 'firma.php?id=' . (int)$d['id'];
     $c = (array)($d['contenido'] ?? []);
     $k = (array)($c['kpi'] ?? []);
-    $t = strtotime(str_replace('-', '', (string)($d['semana'] ?? '')));
+    // Clave mensual «2026-11»; los informes viejos (semanales «2026-W48») caen a su fecha de creación
+    $clv = (string)($d['semana'] ?? '');
+    $t = preg_match('/^\d{4}-\d{2}$/', $clv) ? strtotime($clv . '-01') : 0;
     $sem = InformeSemanal::semana($t ?: strtotime((string)($d['creado'] ?? 'now')));
     $esta = ($d['semana'] ?? '') === $semInf['clave'];
     $num = fn(string $q) => isset($k[$q]) ? number_format((int)$k[$q], 0, ',', '.') : '—';
@@ -125,7 +127,7 @@ $filaInforme = function (array $d, int $i) use ($avatares, $semInf): string {
 /** El botón que arma ya el informe de esta semana (tarda unos segundos: lee los repositorios). */
 $generarBtn = '<form method="post" action="actions.php" data-fd-espera="Armando tu informe…"><input type="hidden" name="accion" value="informe_generar_mio">'
     . '<button class="mc-btn mc-btn--secondary mc-btn--sm">' . UI::iconoDS('reportes', 16) . '<span class="mc-btn__label">Generarlo ahora</span></button></form>';
-$cuandoInf = 'Se arma solo el ' . mb_strtolower(InformeSemanal::DIAS[$confInf['dia']]) . ' a las ' . $confInf['hora'] . ($confInf['activo'] ? '' : ' (cuando se active)');
+$cuandoInf = 'Se arma solo el día ' . $confInf['dia_mes'] . ' de cada mes a las ' . $confInf['hora'] . ($confInf['activo'] ? '' : ' (cuando se active)');
 $primerInf = InformeSemanal::primerInforme();
 if ($primerInf) {
     $cuandoInf = 'Tu primer informe se arma solo el ' . $primerInf[1] . ' a las ' . $confInf['hora'] . ' y junta la semana ' . $primerInf[0]['texto'];
@@ -153,7 +155,7 @@ UI::cabecera(
 
   <?php if ($miInforme && ($miInforme['estado'] ?? '') === 'borrador'): ?>
   <div class="mc-alert mc-alert--info fd-sinfirma" role="status"><?= UI::iconoDS('reportes', 20, 'mc-alert__icon') ?>
-    <div class="mc-alert__content"><p class="mc-alert__title">Tu informe semanal está listo</p>
+    <div class="mc-alert__content"><p class="mc-alert__title">Tu informe mensual está listo</p>
       <p class="mc-alert__desc">Revísalo, corrige lo que haga falta y fírmalo para que siga su camino.</p></div>
     <a class="mc-btn mc-btn--secondary mc-btn--sm" href="firma.php?id=<?= (int)$miInforme['id'] ?>"><span class="mc-btn__label">Abrirlo</span></a>
   </div>
@@ -175,11 +177,11 @@ UI::cabecera(
   <section class="ds-panel fd-panel" id="panel-<?= $tid ?>" role="tabpanel" aria-labelledby="tab-<?= $tid ?>" data-panel="<?= $tid ?>"<?= $tid === $activa ? '' : ' hidden' ?>>
     <?php if ($tid === 'informes'): ?>
       <?php if (!$lista): ?>
-        <?= UI::vacioDS('reportes-vacio', 'Todavía no tienes informes semanales', $primerInf ? $cuandoInf . '.' : $cuandoInf . ' con tus commits, tareas, requerimientos y reuniones de la semana. Si lo necesitas antes, genéralo ahora.', $hagoInforme ? $generarBtn : '') ?>
+        <?= UI::vacioDS('reportes-vacio', 'Todavía no tienes informes mensuales', $primerInf ? $cuandoInf . '.' : $cuandoInf . ' con tus commits, tareas, requerimientos y reuniones de la semana. Si lo necesitas antes, genéralo ahora.', $hagoInforme ? $generarBtn : '') ?>
       <?php else: ?>
         <?php if ($hagoInforme && !$miInforme && !$primerInf): ?>
         <div class="mc-alert mc-alert--info fd-sinfirma fi-semana" role="status"><?= UI::iconoDS('reportes', 20, 'mc-alert__icon') ?>
-          <div class="mc-alert__content"><p class="mc-alert__title">Tu informe de la semana <?= e($semInf['texto']) ?></p>
+          <div class="mc-alert__content"><p class="mc-alert__title">Tu informe de <?= e($semInf['mes'] ?? $semInf['texto']) ?></p>
             <p class="mc-alert__desc"><?= e($cuandoInf) ?>. Si lo necesitas antes, genéralo ahora con lo que registraste en el Hub.</p></div>
           <?= $generarBtn ?>
         </div>
@@ -187,7 +189,7 @@ UI::cabecera(
         <div class="mc-table fd-inf">
           <div class="mc-table__scroll">
             <table class="mc-table__table">
-              <thead><tr><th>Semana</th><th>Estado</th><th class="fi-c-num">Commits</th><th class="fi-c-num">Tareas</th><th class="fi-c-num">Requerimientos</th><th class="fi-c-num">Reuniones</th><th>Firman</th><th class="mc-table__actions-h"><span class="mc-sr-only">Acciones</span></th></tr></thead>
+              <thead><tr><th>Mes</th><th>Estado</th><th class="fi-c-num">Commits</th><th class="fi-c-num">Tareas</th><th class="fi-c-num">Requerimientos</th><th class="fi-c-num">Reuniones</th><th>Firman</th><th class="mc-table__actions-h"><span class="mc-sr-only">Acciones</span></th></tr></thead>
               <tbody><?php foreach ($lista as $i => $d) echo $filaInforme($d, min($i, 12)); ?></tbody>
             </table>
           </div>

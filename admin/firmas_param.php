@@ -6,7 +6,7 @@
  *    alguien de esa coordinación proponen esos revisores.
  *  - Cargos: el cargo oficial con el que firma cada persona (el que sale en
  *    el cuadro de firmas), aparte de su rol en el Hub.
- *  - Informes semanales: cuándo se arman, de quiénes y a quién se avisa.
+ *  - Informes mensuales: cuándo se arman, de quiénes y a quién se avisa.
  * Todo se edita en su modal. La lógica está en lib/firmas/Firmas.php.
  */
 require_once __DIR__ . '/lib/core/bootstrap.php';
@@ -47,7 +47,7 @@ $nuevaBtn = '<button type="button" class="mc-btn mc-btn--primary mc-btn--md" dat
 
 UI::inicio('Parámetros de firmas', 'firmas-param');
 UI::cabecera('Parámetros de <span class="text-secondary">firmas</span>',
-    'Las coordinaciones con sus revisores, los cargos que salen en el cuadro de firmas y los informes semanales.',
+    'Las coordinaciones con sus revisores, los cargos que salen en el cuadro de firmas y los informes mensuales.',
     '<div class="fd-cab-acc"><a class="mc-iconbtn mc-iconbtn--tinte" href="firmas.php" aria-label="Volver a Firmas" data-ds-tip="Volver">' . UI::iconoDS('chevron-izq', 20) . '</a>'
     . '<button type="button" class="mc-iconbtn mc-iconbtn--tinte" data-fd-abrir="dlg-coord-nueva" aria-label="Nueva coordinación" data-ds-tip="Nueva coordinación">' . UI::iconoDS('mas', 20) . '</button></div>');
 ?>
@@ -55,7 +55,7 @@ UI::cabecera('Parámetros de <span class="text-secondary">firmas</span>',
   <?php /* Las pestañas (assets/ds.js) abren la del #ancla: se pone la que eligió el servidor si no hay otra */ ?>
   <script>if (!location.hash) history.replaceState(null, '', location.pathname + location.search + '#<?= $tab ?>');</script>
   <div class="mc-tabs mc-tabs--line" role="tablist" aria-label="Parámetros" data-ds-tabs-auto>
-    <?php foreach (['coordinaciones' => ['Coordinaciones', 'usuarios', count($coords)], 'cargos' => ['Cargos', 'insignia', 0], 'informes' => ['Informes semanales', 'reportes', 0]] as $tid => [$etq, $ico, $n]): $on = $tid === $tab; ?>
+    <?php foreach (['coordinaciones' => ['Coordinaciones', 'usuarios', count($coords)], 'cargos' => ['Cargos', 'insignia', 0], 'informes' => ['Informes mensuales', 'reportes', 0]] as $tid => [$etq, $ico, $n]): $on = $tid === $tab; ?>
     <button type="button" class="mc-tab<?= $on ? ' is-active' : '' ?>" role="tab" id="tab-<?= $tid ?>" aria-selected="<?= $on ? 'true' : 'false' ?>" aria-controls="panel-<?= $tid ?>" data-tab="<?= $tid ?>"<?= $on ? '' : ' tabindex="-1"' ?>>
       <?= UI::iconoDS($ico, 18) ?><span class="mc-tab__label"><?= $etq ?></span><?php if ($n): ?><span class="mc-tab__count"><?= $n ?></span><?php endif; ?>
     </button>
@@ -131,13 +131,13 @@ UI::cabecera('Parámetros de <span class="text-secondary">firmas</span>',
     </div>
   </section>
 
-  <!-- Informes semanales -->
+  <!-- Informes mensuales -->
   <section class="ds-panel fd-panel" id="panel-informes" role="tabpanel" aria-labelledby="tab-informes" data-panel="informes"<?= $tab === 'informes' ? '' : ' hidden' ?>>
     <article class="mc-card fp-coord">
       <header class="fp-banda">
         <span class="fp-banda__img" aria-hidden="true"><?= UI::iconoDS('reportes', 26) ?></span>
-        <span class="fp-banda__tit"><b>Informe semanal de actividades</b><small><?= $conf['activo'] ? 'Activo' : 'Apagado' ?></small></span>
-        <span class="fp-banda__acc"><button type="button" class="mc-iconbtn fp-banda__btn" data-fd-abrir="dlg-informes" aria-label="Editar los informes semanales" data-ds-tip="Editar"><?= UI::iconoDS('editar-cuadro', 22) ?></button></span>
+        <span class="fp-banda__tit"><b>Informe mensual de actividades</b><small><?= $conf['activo'] ? 'Activo' : 'Apagado' ?></small></span>
+        <span class="fp-banda__acc"><button type="button" class="mc-iconbtn fp-banda__btn" data-fd-abrir="dlg-informes" aria-label="Editar los informes mensuales" data-ds-tip="Editar"><?= UI::iconoDS('editar-cuadro', 22) ?></button></span>
       </header>
       <dl class="fp-datos fp-coord__cuerpo">
         <dt>Cuándo se arman</dt><dd><?= e(InformeSemanal::DIAS[$conf['dia']]) ?> a las <?= e($conf['hora']) ?><?= $conf['activo'] ? '' : ' (apagado: solo a mano)' ?></dd>
