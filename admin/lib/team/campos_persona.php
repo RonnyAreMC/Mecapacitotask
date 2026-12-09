@@ -52,6 +52,11 @@ if (!function_exists('camposPersona')) {
             <input type="hidden" name="desde_equipo" value="<?= e($eqActual) ?>">
           </div>
         </div>
+        <?php if (is_file(__DIR__ . '/Perfiles.php')): require_once __DIR__ . '/Perfiles.php'; ?>
+        <label class="campo"><span>Cargo de gestión <small>(opcional: cambia su panel)</small></span>
+          <?= UI::select('cargo', ['' => 'Ninguno: su panel sale de su equipo'] + array_map(fn($c) => $c[0], Perfiles::CARGOS), '') ?>
+          <small class="campo-ayuda">Subgerencia y gerencia ven a todo el equipo; cada coordinación ve a su gente (desarrollo a Programadores; procesos y su dirección a Analistas) y entran a la planificación estratégica.</small></label>
+        <?php endif; ?>
         <div class="campo">
           <span>Correos de Git (para cruzar sus commits)</span>
           <div class="git-emails" data-git-emails>

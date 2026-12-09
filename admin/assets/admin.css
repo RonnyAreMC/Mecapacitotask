@@ -10943,3 +10943,82 @@ html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn .n
 html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 6px 0 8px;
   border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; opacity: .5; transform: rotate(-45deg); }
 html:not(.sb-collapsed) .nav-grupo.plegado:not(.cuenta-menu) > .nav-grupo-btn:not(:has(.nav-grupo-n))::after { margin-left: auto; }
+
+/* ===== Resumen por perfil (lib/dashboard/resumen_perfil.php): panorama, su equipo, PO, análisis y diseño ===== */
+.rs-perfil { display: inline-flex; align-items: center; margin-right: 6px; padding: 2px 10px; border-radius: 999px; background: var(--primary-soft, #E8F0FE); color: var(--primary-ink, #1F4FB5);
+  font-size: .78rem; font-weight: 700; vertical-align: 1px; white-space: nowrap; }
+.rs-tag--verde { --_bg: #DCFCE7; --_fg: #15803D; }
+.rs-tag--ambar { --_bg: #FEF3C7; --_fg: #B45309; }
+.rs-tag--cian  { --_bg: #E0F2FE; --_fg: #0369A1; }
+html.dark .rs-tag--verde { --_bg: rgba(74, 222, 128, .16); --_fg: #86EFAC; }
+html.dark .rs-tag--ambar { --_bg: rgba(251, 191, 36, .16); --_fg: #FCD34D; }
+html.dark .rs-tag--cian  { --_bg: rgba(56, 189, 248, .16); --_fg: #7DD3FC; }
+.pf-vacio { margin: 0; }
+/* Cifras con su rótulo (sin números gigantes) */
+.pf-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.pf-cifra { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--_bg, var(--surface-sunken, #EAF3F9)); }
+.pf-cifra b { color: var(--_fg, var(--ink, #2D3E50)); font: 800 1.3rem/1.1 var(--font-display, inherit); font-variant-numeric: tabular-nums; }
+.pf-cifra span { color: var(--ink-muted, #5A6B7E); font-size: .76rem; line-height: 1.3; }
+.pf-cifra--rosa  { --_bg: #FFE4E6; --_fg: #BE123C; }
+.pf-cifra--verde { --_bg: #DCFCE7; --_fg: #15803D; }
+.pf-cifra--azul  { --_bg: #DBEAFE; --_fg: #1D4ED8; }
+.pf-cifra--ambar { --_bg: #FEF3C7; --_fg: #B45309; }
+.pf-cifra--lila  { --_bg: #EDE9FE; --_fg: #6D28D9; }
+html.dark .pf-cifra--rosa  { --_bg: rgba(251, 113, 133, .14); --_fg: #FDA4AF; }
+html.dark .pf-cifra--verde { --_bg: rgba(74, 222, 128, .14); --_fg: #86EFAC; }
+html.dark .pf-cifra--azul  { --_bg: rgba(96, 165, 250, .16); --_fg: #93C5FD; }
+html.dark .pf-cifra--ambar { --_bg: rgba(251, 191, 36, .14); --_fg: #FCD34D; }
+html.dark .pf-cifra--lila  { --_bg: rgba(167, 139, 250, .16); --_fg: #C4B5FD; }
+/* Panorama: Desarrollo y Procesos lado a lado; los proyectos, a lo ancho */
+.pf-grid-panorama > .pf-proyectos { grid-column: 1 / -1; }
+.pf-proyectos .rs-filas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; }
+.pf-avance { flex: none; position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
+  background: conic-gradient(var(--pc, #2563EB) calc(var(--v, 0) * 1%), var(--surface-sunken, #EAF3F9) 0); }
+.pf-avance::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface, #fff); }
+.pf-avance b { position: relative; color: var(--ink, #2D3E50); font: 800 .66rem/1 var(--font-sans, inherit); font-variant-numeric: tabular-nums; }
+/* Su equipo: una tarjeta por persona */
+.pf-gente { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+/* Un solo proyecto como PO: a lo ancho, con las historias y lo de pruebas lado a lado */
+.pf-grid-po > .pf-po:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px 24px; }
+.pf-grid-po > .pf-po:last-child:nth-child(odd) > .rs-card__cab, .pf-grid-po > .pf-po:last-child:nth-child(odd) > .rs-nota { grid-column: 1 / -1; }
+.pf-persona { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line, #DFE9F0); border-radius: 18px;
+  background: var(--surface, #fff); color: inherit; text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.pf-persona:hover { border-color: color-mix(in srgb, var(--primary, #2563EB) 40%, var(--line, #DFE9F0)); box-shadow: 0 8px 18px rgba(15, 23, 42, .07); transform: translateY(-1px); }
+.pf-persona:focus-visible { outline: none; box-shadow: var(--focus-ring, 0 0 0 2px #fff, 0 0 0 4px #2565D4); }
+.pf-persona__cab { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pf-persona__txt { display: flex; flex-direction: column; min-width: 0; }
+.pf-persona__txt b { overflow: hidden; color: var(--ink, #2D3E50); font: 700 .9rem/1.3 var(--font-sans, inherit); white-space: nowrap; text-overflow: ellipsis; }
+.pf-persona__txt small { overflow: hidden; color: var(--ink-muted, #5A6B7E); font-size: .75rem; white-space: nowrap; text-overflow: ellipsis; }
+.pf-persona__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-persona__ultimo { display: flex; align-items: center; gap: 6px; margin-top: auto; color: var(--ink-muted, #5A6B7E); font-size: .75rem; }
+.pf-persona__ultimo .ico { width: 14px; height: 14px; flex: none; }
+.pf-persona__ultimo.is-quieto { color: #B45309; font-weight: 700; }
+html.dark .pf-persona__ultimo.is-quieto { color: #FCD34D; }
+/* Product Owner: un proyecto por tarjeta */
+.pf-po .rs-card__t { display: flex; align-items: center; gap: 8px; }
+.pf-punto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--pc, #2563EB); }
+.pf-bloque { display: flex; flex-direction: column; gap: 6px; }
+.pf-rot { display: flex; align-items: center; gap: 6px; color: var(--ink-muted, #5A6B7E); font: 700 .7rem/1.2 var(--font-sans, inherit); letter-spacing: .06em; text-transform: uppercase; }
+.pf-n { padding: 0 7px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-style: normal; letter-spacing: 0; }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-nada { color: var(--ink-muted, #5A6B7E); font-size: .8rem; }
+.pf-ic--pruebas { --_bg: #E0F2FE; --_fg: #0369A1; }
+.pf-ic--hu { --_bg: #DBEAFE; --_fg: #1D4ED8; }
+/* Diseño: lo último del equipo, en miniaturas */
+.pf-mats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pf-mat { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: inherit; text-decoration: none; }
+.pf-mat img, .pf-mat__sin { width: 100%; aspect-ratio: 16 / 10; border-radius: 12px; object-fit: cover; background: var(--surface-sunken, #EAF3F9); }
+.pf-mat__sin { display: grid; place-items: center; background: var(--_bg); color: var(--_fg); }
+.pf-mat__t { overflow: hidden; color: var(--ink, #2D3E50); font-size: .78rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.pf-mat:hover img { filter: brightness(.95); }
+.pf-mat:focus-visible { outline: none; border-radius: 12px; box-shadow: var(--focus-ring, 0 0 0 2px #fff, 0 0 0 4px #2565D4); }
+.pf-grid-diseno { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+@container rs (max-width: 1040px) {
+  .pf-proyectos .rs-filas { grid-template-columns: minmax(0, 1fr); }
+  .pf-grid-diseno { grid-template-columns: minmax(0, 1fr); }
+}
+@container rs (max-width: 680px) {
+  .pf-grid-po > .pf-po:last-child:nth-child(odd) { grid-template-columns: minmax(0, 1fr); }
+  .pf-mats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-gente { grid-template-columns: minmax(0, 1fr); }
+}

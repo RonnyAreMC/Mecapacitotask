@@ -23,11 +23,24 @@
  */
 require_once __DIR__ . '/lib/core/bootstrap.php';
 require_once __DIR__ . '/lib/dashboard/ResumenPersona.php';
+// El enfoque según el perfil (analista, diseño, PO, coordinación, gerencia): lib/team/Perfiles.php
+require_once __DIR__ . '/lib/team/Perfiles.php';
+require_once __DIR__ . '/lib/dashboard/ResumenPerfil.php';
+require_once __DIR__ . '/lib/dashboard/resumen_perfil.php';
 if (is_file(__DIR__ . '/lib/deploys/Cronograma.php')) require_once __DIR__ . '/lib/deploys/Cronograma.php';
 
 $verComo  = verComo();
 $yo       = $verComo ?: Auth::usuario();
 $d        = ResumenPersona::datos($yo, !$verComo);
+// Si algo del perfil falla, el Resumen sigue igual (sin esas secciones) y queda en el log
+try {
+    $pf = ResumenPerfil::datos($yo);
+} catch (Throwable $e) {
+    error_log('Resumen por perfil: ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine());
+    $pf = ['etiqueta' => '', 'miembros' => [], 'hoy' => date('Y-m-d'), 'proyectos' => []];
+}
+// «Cómo vas» mide como dev (tareas terminadas, entregas de la semana): para quien programa o tiene tareas
+$conComoVas = Perfiles::esDev($yo) || $d['mias'];
 $miembros = (new MiembroRepo())->mapa();
 $ahora    = $d['ahora'];
 $hoy      = $d['hoy'];
@@ -76,7 +89,7 @@ if ($urgente) {
 // El mismo control que en index.php: va el último, así no se corre al cambiar de vista
 $acciones .= '<nav class="rs-vista" data-rs-vista data-activa="resumen" aria-label="Vista del dashboard">'
     . '<span class="rs-vista__pieza" aria-hidden="true"></span>'
-    . '<a class="rs-vista__op" href="index.php" data-vista-op="proyectos" aria-label="Proyectos" data-ds-tip="Proyectos">' . UI::icono('ds-categoria') . '</a>'
+    . '<a class="rs-vista__op" href="index.php?ver=proyectos" data-vista-op="proyectos" aria-label="Proyectos" data-ds-tip="Proyectos">' . UI::icono('ds-categoria') . '</a>'
     . '<a class="rs-vista__op" href="resumen.php" data-vista-op="resumen" aria-current="page" aria-label="Resumen" data-ds-tip="Resumen: tu día en un panel">' . UI::icono('ds-reportes') . '</a>'
     . '</nav>';
 
@@ -88,7 +101,8 @@ UI::cabecera(
     $verComo
         ? 'Resumen de <span class="text-secondary">' . e($nombre) . '</span>'
         : e(ResumenPersona::saludo($ahora)) . ', <span class="text-secondary">' . e($nombre) . '</span>',
-    ($verComo ? 'Viendo el día de <b>' . e($verComo['nombre']) . '</b>. ' : '') . ResumenPersona::siguientePaso($d),
+    ($pf['etiqueta'] !== '' ? '<span class="rs-perfil">' . e($pf['etiqueta']) . '</span> ' : '')
+    . ($verComo ? 'Viendo el día de <b>' . e($verComo['nombre']) . '</b>. ' : '') . ResumenPersona::siguientePaso($d),
     $acciones,
     'nexo:' . $pose
 );
@@ -365,6 +379,9 @@ $nParaHoy = count($d['vencidas']) + count($d['deHoy']) + count($agendaViva) + co
   </div>
 </section>
 
+<?php try { echo resumenPerfilHtml($pf); /* lo de su perfil: panorama, su equipo, PO, análisis, diseño */ }
+      catch (Throwable $e) { error_log('Resumen por perfil (vista): ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine()); } ?>
+
 <?php
 /* ---------- Cómo vas ---------- */
 // El reparto por estado, en la rampa azul (del más claro, por hacer, al más hondo, completada)
@@ -381,6 +398,7 @@ $maxSemana = max(1, count($d['vencidas']), ...array_values($d['semana']));
 $nSemana = array_sum($d['semana']);
 $diaPico = $nSemana ? array_search(max($d['semana']), $d['semana'], true) : null;
 ?>
+<?php if ($conComoVas): ?>
 <section class="rs-sec" data-rs-sec="progreso" aria-labelledby="rs-sec-progreso">
   <header class="rs-sec__cab">
     <h2 class="rs-sec__t" id="rs-sec-progreso">Cómo vas</h2>
@@ -459,7 +477,7 @@ $diaPico = $nSemana ? array_search(max($d['semana']), $d['semana'], true) : null
       <article class="rs-card rs-card--proyectos" id="rs-proyectos">
         <header class="rs-card__cab">
           <h3 class="rs-card__t">Tus proyectos</h3>
-          <a class="rs-card__ver" href="index.php">Ver todos</a>
+          <a class="rs-card__ver" href="index.php?ver=proyectos">Ver todos</a>
         </header>
         <?php if ($d['avances']): ?>
         <ul class="rs-avances">
@@ -489,6 +507,7 @@ $diaPico = $nSemana ? array_search(max($d['semana']), $d['semana'], true) : null
     </div>
   </div>
 </section>
+<?php endif; ?>
 </div>
 <script>
 // Las secciones plegadas se recuerdan en este dispositivo: se aplican antes de

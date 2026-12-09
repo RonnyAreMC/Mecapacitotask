@@ -3520,7 +3520,8 @@ switch ($accion) {
         $m = $miembros->crear($datos);
         // Acceso al panel (rol + contraseña opcional)
         $accesoNuevo = Auth::accesoValido($_POST['acceso'] ?? '');
-        $cambiosAcceso = ['acceso' => $accesoNuevo, 'telefono' => telefonoEntrada($_POST['telefono'] ?? '')] + MiembroRepo::pasanteEntrada($_POST);
+        require_once __DIR__ . '/lib/team/Perfiles.php';
+        $cambiosAcceso = ['acceso' => $accesoNuevo, 'telefono' => telefonoEntrada($_POST['telefono'] ?? ''), 'cargo' => Perfiles::cargoEntrada($_POST['cargo'] ?? '')] + MiembroRepo::pasanteEntrada($_POST);
         if (strlen((string)($_POST['clave'] ?? '')) >= 6) {
             $cambiosAcceso['pass_hash'] = Auth::hash($_POST['clave']);
         }
@@ -3534,6 +3535,7 @@ switch ($accion) {
             redirigir('equipo.php', 'Colaborador no encontrado.', 'error');
         }
         exigirTelefonoValido($_POST['telefono'] ?? '', paginaOrigen());
+        require_once __DIR__ . '/lib/team/Perfiles.php';
         $cambios = [
             'nombre'     => trim($_POST['nombre'] ?? ''),
             'rol'        => trim($_POST['rol'] ?? ''),
@@ -3548,6 +3550,8 @@ switch ($accion) {
             // Pasante y hasta cuándo (sin la casilla, la fecha no se guarda)
             'pasante'       => ($pasEd = MiembroRepo::pasanteEntrada($_POST))['pasante'],
             'pasante_hasta' => $pasEd['pasante_hasta'],
+            // Cargo de gestión (lib/team/Perfiles.php): cambia el panel con el que entra
+            'cargo' => Perfiles::cargoEntrada($_POST['cargo'] ?? ''),
             // OJO: editar los datos NO toca el 'acceso'. Se conserva el que ya
             // tenía; el acceso se cambia solo desde la columna «Acceso» de la
             // tabla (miembro_acceso_set). Antes, al no venir bien en el form, un

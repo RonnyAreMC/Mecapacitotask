@@ -832,7 +832,7 @@ UI::inicio($proyecto['nombre'], 'proyecto-' . $id);
 <!-- Cabecera del proyecto -->
 <header class="proyecto-hero ph-limpio" style="--pc:<?= $color ?>">
   <div class="ph-top">
-    <a href="index.php" class="ph-back"><i class="fa-solid fa-arrow-left"></i> Proyectos</a>
+    <a href="index.php?ver=proyectos" class="ph-back"><i class="fa-solid fa-arrow-left"></i> Proyectos</a>
     <div class="ph-actions">
       <?php if (!$esSupervisor): /* el supervisor no ve los repositorios */ ?>
       <?php foreach (ProyectoRepo::repos($proyecto) as $repo): ?>

@@ -279,7 +279,7 @@ UI::cabecera(
       <?php endif; ?>
 
       <?php if (($reporte['creadas'] ?? 0) + ($reporte['actualizadas'] ?? 0) > 0): ?>
-        <a href="index.php" class="btn-primary btn-meca" style="margin-top:16px"><i class="fa-solid fa-table-columns"></i> Ver el tablero</a>
+        <a href="index.php?ver=proyectos" class="btn-primary btn-meca" style="margin-top:16px"><i class="fa-solid fa-table-columns"></i> Ver el tablero</a>
       <?php endif; ?>
     <?php endif; ?>
   </section>

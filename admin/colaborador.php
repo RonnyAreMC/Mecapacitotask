@@ -235,7 +235,7 @@ $copiar = fn(string $v, string $tip) => '<button type="button" class="btn-copiar
           'git_user' => $m['git_user'] ?? '', 'git_emails' => $m['git_emails'] ?? '', 'email' => $m['email'] ?? '', 'telefono' => $m['telefono'] ?? '',
           'acceso' => $m['acceso'] ?? 'lector',
           'color' => $m['color'] ?? 0, 'foto' => $m['foto'] ?? '', 'equipo' => $eq, 'equipos' => MiembroRepo::equiposDe($m),
-          'pasante' => MiembroRepo::esPasante($m), 'pasante_hasta' => (string)($m['pasante_hasta'] ?? ''),
+          'pasante' => MiembroRepo::esPasante($m), 'pasante_hasta' => (string)($m['pasante_hasta'] ?? ''), 'cargo' => (string)($m['cargo'] ?? ''),
       ], JSON_UNESCAPED_UNICODE)) ?>'><?= UI::icono('ds-editar') ?></button>
     <?php if ($hayTraspaso): ?>
     <button type="button" class="rs-boton rs-boton--icono solo-admin" aria-label="Traspasar sus tareas" data-ds-tip="Traspasar sus tareas a otra persona"

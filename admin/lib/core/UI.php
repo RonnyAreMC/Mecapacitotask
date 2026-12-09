@@ -237,7 +237,7 @@ class UI
         <p class="nav-grupo-vacio">Todavía no hay proyectos.</p>
         <?php endif; ?>
 
-        <a href="index.php#nuevo" class="sidebar-link sidebar-link-new solo-admin" onclick="sessionStorage.setItem('abrirNuevo','1')" title="Nuevo proyecto">
+        <a href="index.php?ver=proyectos#nuevo" class="sidebar-link sidebar-link-new solo-admin" onclick="sessionStorage.setItem('abrirNuevo','1')" title="Nuevo proyecto">
           <?= UI::icono('ds-mas') ?> <span class="truncate">Nuevo proyecto</span>
         </a>
       </div>

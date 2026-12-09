@@ -4,6 +4,17 @@
  */
 require_once __DIR__ . '/lib/core/bootstrap.php';
 
+// Cada perfil entra a SU panel (lib/team/Perfiles.php): quien no programa (procesos, diseño, PO sin
+// tareas de código, coordinación y gerencia) va al Resumen con su enfoque. Los proyectos siguen a
+// un clic con «Proyectos» (?ver=proyectos), que es lo que usan los enlaces que van a las tarjetas.
+if (empty($_GET['ver']) && Auth::usuario() && is_file(__DIR__ . '/lib/team/Perfiles.php')) {
+    require_once __DIR__ . '/lib/team/Perfiles.php';
+    if (Perfiles::enfoque(verComo() ?: Auth::usuario()) !== 'dev') {
+        header('Location: ' . urlPanel('resumen.php'));
+        exit;
+    }
+}
+
 $proyectosRepo = new ProyectoRepo();
 $miembrosRepo  = new MiembroRepo();
 $tareasRepo    = new TareaRepo();
@@ -65,7 +76,7 @@ UI::cabecera(
              aria-label="Nuevo proyecto" data-ds-tip="Nuevo proyecto">' . UI::icono('ds-mas') . '</button>
      <nav class="rs-vista" data-rs-vista data-activa="proyectos" aria-label="Vista del dashboard">
        <span class="rs-vista__pieza" aria-hidden="true"></span>
-       <a class="rs-vista__op" href="index.php" data-vista-op="proyectos" aria-current="page" aria-label="Proyectos" data-ds-tip="Proyectos">' . UI::icono('ds-categoria') . '</a>
+       <a class="rs-vista__op" href="index.php?ver=proyectos" data-vista-op="proyectos" aria-current="page" aria-label="Proyectos" data-ds-tip="Proyectos">' . UI::icono('ds-categoria') . '</a>
        <a class="rs-vista__op" href="resumen.php" data-vista-op="resumen" aria-label="Resumen" data-ds-tip="Resumen: tu día en un panel">' . UI::icono('ds-reportes') . '</a>
      </nav>',
     'nexo:saludando'   // en lugar de los indicadores: Nexo saluda, flotando suave

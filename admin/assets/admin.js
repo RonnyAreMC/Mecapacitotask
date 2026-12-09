@@ -4020,6 +4020,9 @@ document.querySelectorAll('[data-editar-miembro]').forEach((btn) => {
     });
     const selAcceso = form.querySelector('[name="acceso"]');
     if (selAcceso && m.acceso) setSelect(selAcceso, m.acceso);   // sin esto el admin editado se degradaba a lector
+    // Su cargo de gestión (lib/team/Perfiles.php): sin cargo, el panel sale de su equipo
+    const selCargo = form.querySelector('[name="cargo"]');
+    if (selCargo) setSelect(selCargo, m.cargo || '');
     // Pasante y hasta cuándo
     const chkPas = form.querySelector('[name="pasante"]');
     if (chkPas) {
