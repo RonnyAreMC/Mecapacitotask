@@ -102,7 +102,7 @@ $accionesDeCualquiera = [
     'bl_sprint_plan', 'bl_sprint_retro', 'bl_sprint_accion', 'bl_dor_conf',
     // Firma de documentos: cada quien su firma; en los documentos, cada acción
     // comprueba por dentro su turno o que el documento sea suyo (Firmas::*)
-    'firma_mia_guardar', 'firma_mia_quitar', 'firma_cert_guardar', 'firma_cert_olvidar', 'informe_generar_mio', 'informe_editar', 'firma_doc_crear', 'firma_doc_editar', 'firma_doc_enviar', 'firma_doc_firmar', 'firma_doc_rechazar', 'firma_doc_eliminar',
+    'firma_mia_guardar', 'firma_mia_quitar', 'firma_cert_guardar', 'firma_cert_olvidar', 'informe_generar_mio', 'informe_editar', 'firma_doc_crear', 'firma_doc_editar', 'firma_doc_enviar', 'firma_doc_firmar', 'firma_masiva', 'firma_doc_rechazar', 'firma_doc_eliminar',
     // Mesa de ayuda: la coordinación no siempre es administradora (dentro: MesaAyuda::puedeEditar)
     'mesa_sala', 'mesa_cuenta', 'mesa_clave', 'mesa_turno',
     // Actividades complementarias: cada quien las suyas; validar, quien lleva el proyecto (dentro: Actividades::*)
@@ -6452,6 +6452,38 @@ switch ($accion) {
         $rF = Firmas::eliminar($docF, $yoF);
         if ($rF !== true) redirigir($aquiF, $rF, 'error');
         redirigir('firmas.php', 'Documento eliminado.');
+
+    case 'firma_masiva':
+        // Firma masiva (coordinación, subgerencia o cualquiera con varios pendientes): firma con su firma gráfica
+        // todos los documentos seleccionados donde esté en turno, confirmando una sola vez.
+        $yoM = Auth::usuario();
+        $idsM = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)($_POST['ids'] ?? ''))))));
+        if (!$idsM) redirigir('firmas.php#turno', 'No seleccionaste ningún documento.', 'error');
+        if (!empty($yoM['pass_hash'])) {
+            $fallosM = array_filter((array)($_SESSION['firma_fallos'] ?? []), fn($t) => $t > time() - 600);
+            if (count($fallosM) >= 5) redirigir('firmas.php#turno', 'Demasiados intentos con la contraseña equivocada. Espera unos minutos.', 'error');
+            if (!password_verify((string)($_POST['clave'] ?? ''), (string)$yoM['pass_hash'])) {
+                $fallosM[] = time(); $_SESSION['firma_fallos'] = $fallosM;
+                redirigir('firmas.php#turno', 'La contraseña no es correcta. No se firmó nada.', 'error');
+            }
+            unset($_SESSION['firma_fallos']);
+        } elseif (empty($_POST['confirmo'])) {
+            redirigir('firmas.php#turno', 'Marca la casilla para confirmar que firmas.', 'error');
+        }
+        if (!Firmas::tieneFirma((int)$yoM['id'])) redirigir('firmas.php#turno', 'Primero guarda tu firma gráfica en «Mi firma».', 'error');
+        $okM = $noM = 0;
+        foreach (array_slice($idsM, 0, 60) as $idM) {
+            $dM = Firmas::buscar($idM);
+            if (!$dM || !Firmas::puedeVer($dM, $yoM) || !Firmas::esMiTurno($dM, (int)$yoM['id'])) { $noM++; continue; }
+            // El informe propio en borrador: se envía y se firma de una vez (como en la pantalla del documento)
+            if (($dM['estado'] ?? '') === 'borrador' && Firmas::puedeGestionar($dM, $yoM) && (int)($dM['firmantes'][0]['uid'] ?? 0) === (int)$yoM['id']) {
+                if (Firmas::enviar($dM, $yoM) !== true) { $noM++; continue; }
+                $dM = Firmas::buscar($idM) ?? $dM;
+            }
+            if (Firmas::firmar($dM, $yoM) === true) $okM++; else $noM++;
+        }
+        redirigir('firmas.php#turno', $okM ? 'Firmaste ' . $okM . ' documento(s)' . ($noM ? ' · ' . $noM . ' no se pudieron (no era tu turno o faltaba algo)' : '') . '.'
+            : 'No se pudo firmar ninguno' . ($noM ? ' (' . $noM . ' no estaban en tu turno o faltaba tu firma)' : '') . '.', $okM ? 'success' : 'error');
 
     default:
         redirigir('index.php', 'Acción no reconocida.', 'error');

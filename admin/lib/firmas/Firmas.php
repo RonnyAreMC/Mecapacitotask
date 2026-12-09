@@ -573,6 +573,11 @@ final class Firmas
         if ($completo) {
             self::evento($doc, 'completado', ['id' => 0], 'cerró el documento: quedó firmado por todos.');
             $doc['hash_final'] = is_file(self::rutaFirmado($doc)) ? hash_file('sha256', self::rutaFirmado($doc)) : '';
+            // Sello de integridad encadenado: solo los informes (ver lib/firmas/Sello.php)
+            if (($doc['tipo'] ?? '') === 'informe' && $doc['hash_final'] !== '' && is_file(__DIR__ . '/Sello.php')) {
+                require_once __DIR__ . '/Sello.php';
+                try { $doc['sello'] = Sello::registrar($doc, (string)$doc['hash_final']); } catch (\Throwable $e) { error_log('Sello: ' . $e->getMessage()); }
+            }
             self::avisarCompleto($doc, $yo);
         } else {
             self::avisarTurno($doc, $yo);

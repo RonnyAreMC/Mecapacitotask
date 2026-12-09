@@ -73,6 +73,22 @@ $fila = function (array $d, int $i) use ($avatares, $uid): string {
         . '<td class="mc-table__actions-c fd-c-acc"><a class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--ghost" href="' . e($url) . '" aria-label="Ver el documento «' . e($d['titulo']) . '»" data-ds-tip="Ver documento">' . UI::iconoDS('ver-documento', 20) . '</a></td>'
         . '</tr>';
 };
+// Igual que una fila, pero con casilla para la firma masiva (pestaña «Te toca firmar»)
+$filaTurno = function (array $d, int $i, bool $puede) use ($avatares, $uid): string {
+    $url = 'firma.php?id=' . (int)$d['id'];
+    $pags = (int)($d['paginas'] ?? 0);
+    $esInf = ($d['tipo'] ?? '') === 'informe';
+    return '<tr class="mc-table__row-in fd-es-mio" style="--i:' . $i . '">'
+        . '<td class="fd-c-sel">' . ($puede ? '<label class="fd-check" title="Seleccionar para firmar"><input type="checkbox" name="sel[]" value="' . (int)$d['id'] . '" data-fd-sel><span aria-hidden="true"></span><span class="mc-sr-only">Firmar «' . e($d['titulo']) . '»</span></label>' : '') . '</td>'
+        . '<td class="fd-c-doc"><div class="mc-table__cell fd-doc">'
+        . '<span class="mc-tile mc-tile--sm mc-tile--naranja">' . UI::iconoDS($esInf ? 'reportes' : 'firma', 18) . '</span>'
+        . '<span class="fd-doc__txt"><a class="fd-doc__tit" href="' . e($url) . '" title="' . e($d['titulo']) . '">' . e($d['titulo']) . '</a>'
+        . '<small class="fd-doc__sub">' . e((string)($d['archivo'] ?? '')) . ($pags ? ' · ' . $pags . ($pags === 1 ? ' página' : ' páginas') : '') . '</small></span></div></td>'
+        . '<td class="fd-c-estado">' . FirmasUI::estado($d) . '</td>'
+        . '<td class="fd-c-firm">' . $avatares($d) . '</td>'
+        . '<td class="mc-table__actions-c fd-c-acc"><a class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--ghost" href="' . e($url) . '" aria-label="Abrir «' . e($d['titulo']) . '»" data-ds-tip="Abrir y firmar">' . UI::iconoDS('firma', 20) . '</a></td>'
+        . '</tr>';
+};
 
 /**
  * Una fila de «Mis informes semanales»: la semana, cómo va la firma, las
@@ -177,6 +193,24 @@ UI::cabecera(
           </div>
         </div>
       <?php endif; ?>
+    <?php elseif ($tid === 'turno'): ?>
+      <?php $puedeMasiva = Firmas::tieneFirma($uid); ?>
+      <form method="post" action="actions.php" class="mc-table fd-tabla fd-masiva" id="f-turno" data-fd-masiva>
+        <div class="fd-masiva__bar">
+          <label class="fd-check fd-check--todos" title="Seleccionar todos"><input type="checkbox" data-fd-todos<?= $puedeMasiva ? '' : ' disabled' ?>><span aria-hidden="true"></span><span>Seleccionar todos</span></label>
+          <?php if ($puedeMasiva): ?>
+          <button type="button" class="mc-btn mc-btn--primary mc-btn--sm" data-fd-masiva-abrir disabled><?= UI::iconoDS('firma', 16) ?><span class="mc-btn__label">Firmar <span data-fd-masiva-n>0</span> seleccionados</span></button>
+          <?php else: ?>
+          <span class="fd-masiva__hint"><?= UI::iconoDS('info', 15) ?> Guarda tu firma gráfica en «Mi firma» para firmar varios a la vez.</span>
+          <?php endif; ?>
+        </div>
+        <div class="mc-table__scroll">
+          <table class="mc-table__table">
+            <thead><tr><th class="fd-c-sel"><span class="mc-sr-only">Firmar</span></th><th>Documento</th><th>Estado</th><th>Firmantes</th><th class="mc-table__actions-h"><span class="mc-sr-only">Abrir</span></th></tr></thead>
+            <tbody><?php foreach ($lista as $i => $d) echo $filaTurno($d, min($i, 12), $puedeMasiva); ?></tbody>
+          </table>
+        </div>
+      </form>
     <?php elseif (!$lista): ?>
       <?= match ($tid) {
           'turno'   => UI::vacioDS('nexo:descansando', 'Nada por firmar', 'Cuando te toque firmar un documento, aparece aquí y te llega el aviso en la campana y por correo.'),
@@ -213,5 +247,60 @@ UI::cabecera(
 
 <?= FirmasUI::modalDocumento(null, $yo) ?>
 <?= FirmasUI::modalMiFirma($yo, 'firmas.php') ?>
+
+<?php // Firma masiva: confirmar una vez y firmar todos los seleccionados con la firma gráfica ?>
+<dialog class="ds-modal fd-dlg" id="dlg-fd-masiva" aria-labelledby="dlg-fd-masiva-t">
+  <form method="post" action="actions.php" class="ds">
+    <input type="hidden" name="accion" value="firma_masiva">
+    <input type="hidden" name="ids" value="" data-fd-masiva-ids>
+    <header class="ds-modal__head">
+      <span class="mc-tile mc-tile--sm mc-tile--naranja"><?= UI::iconoDS('firma', 18) ?></span>
+      <div><h2 class="ds-modal__title" id="dlg-fd-masiva-t">Firmar varios documentos</h2>
+        <p class="ds-modal__sub">Vas a firmar <b data-fd-masiva-n>0</b> documento(s) con tu firma gráfica, en una sola vez.</p></div>
+      <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
+    </header>
+    <div class="ds-modal__body">
+      <p class="fd-masiva__lista" data-fd-masiva-nombres></p>
+      <?php if (!empty($yo['pass_hash'])): ?>
+      <label class="campo"><span>Confirma con tu contraseña</span>
+        <input class="input-meca" type="password" name="clave" autocomplete="current-password" required placeholder="Tu contraseña del panel"></label>
+      <?php else: ?>
+      <?= UI::checkDS('confirmo', false, 'Confirmo que firmo estos documentos', 'Tu firma gráfica queda en cada uno, como responsable.') ?>
+      <?php endif; ?>
+      <p class="fd-masiva__nota"><?= UI::iconoDS('info', 15) ?> Solo se firman los que están en tu turno. Si alguno no se puede (te falta tu firma o ya no es tu turno), se salta y te lo decimos.</p>
+    </div>
+    <footer class="ds-modal__foot">
+      <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
+      <button class="mc-btn mc-btn--primary mc-btn--md"><?= UI::iconoDS('firma', 18) ?><span class="mc-btn__label">Firmar seleccionados</span></button>
+    </footer>
+  </form>
+</dialog>
+<script>
+(() => {
+  const form = document.getElementById('f-turno');
+  if (!form) return;
+  const dlg = document.getElementById('dlg-fd-masiva');
+  const btn = form.querySelector('[data-fd-masiva-abrir]');
+  const nSpan = form.querySelector('[data-fd-masiva-n]');
+  const todos = form.querySelector('[data-fd-todos]');
+  const seleccion = () => [...form.querySelectorAll('[data-fd-sel]:checked')];
+  const refrescar = () => { const n = seleccion().length; if (nSpan) nSpan.textContent = n; if (btn) btn.disabled = n === 0; };
+  form.addEventListener('change', (e) => {
+    if (e.target.matches('[data-fd-todos]')) form.querySelectorAll('[data-fd-sel]').forEach((c) => { c.checked = e.target.checked; });
+    refrescar();
+  });
+  if (btn && dlg) btn.addEventListener('click', () => {
+    const ids = seleccion().map((c) => c.value);
+    if (!ids.length) return;
+    dlg.querySelector('[data-fd-masiva-ids]').value = ids.join(',');
+    dlg.querySelectorAll('[data-fd-masiva-n]').forEach((x) => { x.textContent = ids.length; });
+    const nombres = seleccion().map((c) => c.closest('tr')?.querySelector('.fd-doc__tit')?.textContent?.trim()).filter(Boolean);
+    const cont = dlg.querySelector('[data-fd-masiva-nombres]');
+    if (cont) cont.textContent = nombres.slice(0, 8).join(' · ') + (nombres.length > 8 ? ` y ${nombres.length - 8} más` : '');
+    dlg.showModal();
+  });
+  refrescar();
+})();
+</script>
 <script src="<?= asset('assets/firmas.js') ?>" defer></script>
 <?php UI::fin(); ?>

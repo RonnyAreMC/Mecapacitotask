@@ -539,3 +539,16 @@ dialog.ds-modal.fd-obs-dlg { width: min(1000px, calc(100vw - 16px)); background:
 .fp-motivos { display: flex; flex-wrap: wrap; gap: 6px; }
 .fp-motivo { display: inline-block; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: var(--surface-alt); color: var(--ink); font-size: var(--mc-fs-xs); line-height: 1.4; }
 .fp-catalogo { margin-top: var(--space-4); }
+
+/* Firma masiva (firmas.php → «Te toca firmar») */
+.fd-masiva__bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 4px 12px; }
+.fd-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: .84rem; color: var(--ink-2, #3E4C5C); }
+.fd-check input { width: 18px; height: 18px; accent-color: var(--primary, #2563EB); cursor: pointer; }
+.fd-check--todos { font-weight: 600; }
+.fd-masiva__bar .mc-btn { margin-left: auto; }
+.fd-masiva__hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted, #5A6B7E); font-size: .8rem; }
+.fd-c-sel { width: 44px; text-align: center; }
+.fd-c-sel .fd-check { gap: 0; }
+.fd-masiva__lista { margin: 0 0 12px; color: var(--ink-2, #3E4C5C); font-size: .84rem; line-height: 1.5; }
+.fd-masiva__nota { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: var(--ink-muted, #5A6B7E); font-size: .78rem; }
+@media (max-width: 640px) { .fd-c-sel { width: 36px; } .fd-masiva__bar .mc-btn, .fd-masiva__hint { margin-left: 0; width: 100%; } }
