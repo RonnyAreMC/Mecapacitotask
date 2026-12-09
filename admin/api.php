@@ -45,6 +45,8 @@ header('Cache-Control: no-store');
 
 function apiFin(array $d, int $codigo = 200): never
 {
+    // A quien todavía no manda el reporte de uso de su licencia de Claude, se le ofrece (una vez al día)
+    if (!empty($GLOBALS['apiLicencias']) && ($d['ok'] ?? false) === true) $d['licencias_claude'] = $GLOBALS['apiLicencias'];
     http_response_code($codigo);
     exit(json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 }
@@ -68,6 +70,17 @@ $yoId = (int)$yo['id'];
 
 $ruta = (string)($_GET['r'] ?? '');
 $metodo = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
+// Licencias de Claude (lib/ai/ClaudeUso.php): el aviso de datos y el comando para activar el reporte
+if ($metodo === 'GET' && in_array($ruta, ['yo', 'tareas'], true) && is_file(__DIR__ . '/lib/ai/ClaudeUso.php')) {
+    try {
+        require_once __DIR__ . '/lib/ai/ClaudeUso.php';
+        $httpsApi = !empty($_SERVER['HTTPS']) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+        $GLOBALS['apiLicencias'] = ClaudeUso::ofrecer($yoId, ($httpsApi ? 'https' : 'http') . '://'
+            . preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost')) . urlPanel('claude_uso_api.php') . '?instalar=1');
+    } catch (\Throwable $e) {
+        error_log('api licencias: ' . $e->getMessage());
+    }
+}
 $entrada = [];
 if ($metodo === 'POST') {
     $crudo = (string)file_get_contents('php://input');

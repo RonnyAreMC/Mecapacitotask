@@ -200,6 +200,12 @@ class UI
       <?= UI::icono('ds-ruta') ?> <span class="truncate">Planificación</span>
     </a>
     <?php endif; endif; ?>
+    <?php // Licencias de Claude (claude_licencias.php): cuánto lleva gastado cada cuenta; administración, gerencia y subgerencia
+    if (Auth::usuario() && is_file(__DIR__ . '/../../claude_licencias.php') && (Auth::esAdmin() || (class_exists('Perfiles') && Perfiles::esDireccion(Auth::usuario())))): ?>
+    <a href="claude_licencias.php" class="sidebar-link <?= $activo === 'claude_licencias' ? 'active' : '' ?>" title="Licencias de Claude: cuánto lleva gastado cada cuenta en su semana">
+      <?= UI::icono('ds-progreso') ?> <span class="truncate">Licencias de Claude</span>
+    </a>
+    <?php endif; ?>
     <?php
     // Correo InnoTech con su propio lugar en el menú (antes solo se llegaba desde Notificaciones)
     $nCorreoMenu = null;

@@ -39,6 +39,7 @@ final class Notif
         'mesa'          => ['Mesa de ayuda', 'soporte', 'verde'],
         'actividad'     => ['Actividad complementaria', 'estado-check-cuadro', 'petroleo'],
         'diseno'        => ['Recursos de diseño', 'paleta', 'petroleo'],
+        'licencia'      => ['Licencias de Claude', 'progreso', 'naranja'],
     ];
 
     private static ?JsonStore $store = null;

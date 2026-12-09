@@ -510,6 +510,17 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
           </div>
           <button type="submit" form="f-contexto" class="btn-outline btn-meca btn-sm btn-azul"><i class="fa-solid fa-file-arrow-down"></i> Descargar</button>
         </div>
+        <?php if (is_file(__DIR__ . '/lib/ai/ClaudeUso.php')): require_once __DIR__ . '/lib/ai/ClaudeUso.php';
+            $lineaUso = 'curl -fsSL "' . preg_replace('#api\.php$#', 'claude_uso_api.php', $apiUrl) . '?instalar=1" | bash'; ?>
+        <div class="pf-as-contexto pf-as-uso">
+          <span class="pf-as-contexto-ic"><img src="assets/apis/claude.svg" alt="" width="20" height="20"></span>
+          <div>
+            <b>Reporte de uso de tu licencia de Claude</b>
+            <small><?= e(ClaudeUso::AVISO) ?> Se activa con este comando en la terminal: <code><?= e($lineaUso) ?></code></small>
+          </div>
+          <button type="button" class="btn-outline btn-meca btn-sm btn-azul btn-copiar" data-copiar="<?= e($lineaUso) ?>"><i class="fa-regular fa-copy"></i> Copiar</button>
+        </div>
+        <?php endif; ?>
         <p class="pf-as-otro">¿Sin token? También puedes
           <button type="submit" form="f-json" class="pf-as-link"><i class="fa-solid fa-file-arrow-down"></i> descargar tus tareas en JSON</button>
           y pasárselas, o <a href="docs.php" class="pf-as-link"><i class="fa-solid fa-book-open"></i> ver el estándar de commits</a>.</p>
