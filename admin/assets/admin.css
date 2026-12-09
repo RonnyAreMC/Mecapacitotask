@@ -11325,6 +11325,8 @@ html.dark .cd-nivel--ambar { background: rgba(180, 83, 9, .24); color: #FCD34D; 
 .gx-rank__nom { flex: 1; min-width: 0; color: var(--ink, #2D3E50); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gx-rank__nom:hover { color: var(--primary-ink, #1F63D6); text-decoration: underline; }
 .gx-rank__cifras { flex: none; color: var(--ink-muted, #5A6B7E); font-size: .8rem; } .gx-rank__cifras b { color: var(--ink, #2D3E50); }
+.gxd-head { display: inline-flex; align-items: center; gap: 12px; vertical-align: middle; }
+.gxd-head > span { line-height: 1.1; }
 .gxd-cab { display: flex; align-items: center; gap: 16px; }
 .gxd-cab__txt b { display: block; color: var(--ink, #2D3E50); font: 800 1.25rem/1.2 var(--font-display, inherit); }
 .gxd-cab__txt small { color: var(--ink-muted, #5A6B7E); font-size: .85rem; }

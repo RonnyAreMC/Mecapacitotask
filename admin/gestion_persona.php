@@ -33,19 +33,13 @@ $equipos = Catalogo::equipos();
 $eq = MiembroRepo::equipoDe($m);
 $cargo = Perfiles::cargo($m) !== '' ? Perfiles::nombreCargo(Perfiles::cargo($m)) : ($equipos[$eq][0] ?? '');
 
+$subt = trim($cargo . ($eq && ($equipos[$eq][0] ?? '') !== $cargo ? ' · ' . ($equipos[$eq][0] ?? '') : ''), ' ·');
 UI::inicio('Gestión · ' . $m['nombre'], 'gestion');
-UI::cabecera('<a class="ph-back" href="gestion.php">' . UI::iconoDS('chevron-izq', 16) . ' Panel de gestión</a><br>' . e($m['nombre']),
-    'Su trabajo de los últimos 30 días, con datos del Hub.');
+UI::cabecera('<a class="ph-back" href="gestion.php">' . UI::iconoDS('chevron-izq', 16) . ' Panel de gestión</a>'
+    . '<span class="gxd-head">' . UI::avatar($m, 48) . '<span>' . e($m['nombre']) . '</span></span>',
+    'Su trabajo de los últimos 30 días, con datos del Hub' . ($subt !== '' ? ' · ' . $subt : '') . '.');
 ?>
 <div class="ds cl gx gxd">
-
-  <section class="mc-card gxd-cab">
-    <?= UI::avatar($m, 56) ?>
-    <div class="gxd-cab__txt">
-      <b><?= e($m['nombre']) ?></b>
-      <small><?= e(trim($cargo . ($eq && $equipos[$eq][0] !== $cargo ? ' · ' . $equipos[$eq][0] : ''), ' ·')) ?></small>
-    </div>
-  </section>
 
   <div class="gx-cifras gxd-kpi">
     <div class="gx-cifra"><b><?= $d['sin_commits'] ? '—' : (int)$nCommits ?></b><span>commits</span></div>
