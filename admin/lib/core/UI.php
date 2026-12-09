@@ -200,6 +200,12 @@ class UI
       <?= UI::icono('ds-ruta') ?> <span class="truncate">Planificación</span>
     </a>
     <?php endif; endif; ?>
+    <?php // Panel de gestión (gestion.php): rendimiento semanal del equipo; coordinación, subgerencia y gerencia
+    if (Auth::usuario() && is_file(__DIR__ . '/../../gestion.php') && is_file(__DIR__ . '/../team/Perfiles.php') && Perfiles::puedePlanificar(Auth::usuario())): ?>
+    <a href="gestion.php" class="sidebar-link <?= $activo === 'gestion' ? 'active' : '' ?>" title="Panel de gestión: rendimiento semanal de tu equipo">
+      <?= UI::icono('ds-reportes') ?> <span class="truncate">Panel de gestión</span>
+    </a>
+    <?php endif; ?>
     <?php // Licencias de Claude (claude_licencias.php): cuánto lleva gastado cada cuenta; administración, gerencia y subgerencia
     if (Auth::usuario() && is_file(__DIR__ . '/../../claude_licencias.php') && (Auth::esAdmin() || (class_exists('Perfiles') && Perfiles::esDireccion(Auth::usuario())))): ?>
     <a href="claude_licencias.php" class="sidebar-link <?= $activo === 'claude_licencias' ? 'active' : '' ?>" title="Licencias de Claude: cuánto lleva gastado cada cuenta en su semana">
