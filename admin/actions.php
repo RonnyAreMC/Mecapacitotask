@@ -109,6 +109,8 @@ $accionesDeCualquiera = [
     'act_propia', 'act_req', 'act_participar', 'act_validar',
     // Recursos de diseño: los administran Diseñadores y el admin (dentro: Diseno::puedeAdministrar)
     'diseno_guardar', 'diseno_quitar',
+    // Planificación estratégica: gerencia, subgerencia, coordinaciones y admin (dentro: Perfiles::puedePlanificar)
+    'plan_ia', 'plan_item_guardar', 'plan_item_estado', 'plan_item_quitar', 'plan_item_requerimiento',
 ];
 
 if (!in_array($accion, $accionesPublicas, true)) {
@@ -3297,6 +3299,56 @@ switch ($accion) {
         $req = $reqRepo->buscar((int)($_POST['id'] ?? 0));
         $reqRepo->eliminar((int)($_POST['id'] ?? 0));
         redirigir('requerimientos.php', 'Requerimiento «' . ($req['titulo'] ?? '') . '» eliminado.');
+
+    /* ---------- Planificación estratégica (planificacion.php · lib/planning/PlanEstrategico.php) ---------- */
+    case 'plan_ia':
+    case 'plan_item_guardar':
+    case 'plan_item_estado':
+    case 'plan_item_quitar':
+    case 'plan_item_requerimiento':
+        require_once __DIR__ . '/lib/team/Perfiles.php';
+        require_once __DIR__ . '/lib/planning/PlanEstrategico.php';
+        $lunesPl = PlanEstrategico::lunes((string)($_POST['semana'] ?? ''));
+        $volverPl = 'planificacion.php?semana=' . $lunesPl;
+        if (!Perfiles::puedePlanificar(Auth::usuario())) redirigir('index.php', 'La planificación estratégica es de gerencia, subgerencia y las coordinaciones.', 'error');
+        $yoPl = (int)(Auth::usuario()['id'] ?? 0);
+        $iidPl = (string)($_POST['item'] ?? '');
+        if ($accion === 'plan_item_guardar') {
+            $rPl = PlanEstrategico::guardarItem($lunesPl, $_POST, $yoPl);
+            redirigir($volverPl, is_string($rPl) ? $rPl : ($iidPl !== '' ? 'Listo: se guardó el pendiente.' : 'Listo: se agregó el pendiente.'), is_string($rPl) ? 'error' : 'success');
+        }
+        if ($accion === 'plan_item_estado') {
+            $okPl = PlanEstrategico::estadoItem($lunesPl, $iidPl, (string)($_POST['estado'] ?? ''), $yoPl);
+            redirigir($volverPl, $okPl ? '' : 'Ese pendiente ya no existe.', $okPl ? 'success' : 'error');
+        }
+        if ($accion === 'plan_item_quitar') {
+            $itPl = PlanEstrategico::quitarItem($lunesPl, $iidPl, $yoPl);
+            redirigir($volverPl, $itPl ? 'Quitamos «' . mb_substr((string)$itPl['texto'], 0, 60) . '» de la semana.' : 'Ese pendiente ya no estaba.');
+        }
+        if ($accion === 'plan_item_requerimiento') {
+            $rPl = PlanEstrategico::aRequerimiento($lunesPl, $iidPl, $yoPl);
+            redirigir($volverPl, is_string($rPl) ? $rPl : 'Listo: ya está en el panel como el requerimiento R' . (int)$rPl['id'] . '.', is_string($rPl) ? 'error' : 'success');
+        }
+        // plan_ia: con la transcripción de la reunión de la semana o con notas pegadas
+        if (!class_exists('IA') && is_file(__DIR__ . '/lib/ai/IA.php')) require_once __DIR__ . '/lib/ai/IA.php';
+        $fuentePl = ($_POST['fuente'] ?? '') === 'transcripcion' ? 'transcripcion' : 'notas';
+        $textoPl = '';
+        if ($fuentePl === 'transcripcion') {
+            $reuPl = PlanEstrategico::reunion($lunesPl);
+            if (!$reuPl) redirigir($volverPl, 'Esta semana todavía no tiene su reunión de planificación.', 'error');
+            $trPl = transcripcionReunion($reuPl, Reuniones::esRecurrente($reuPl) ? date('Y-m-d', (int)$reuPl['_ts']) : '');
+            if (($trPl['estado'] ?? '') !== 'ok') redirigir($volverPl, ($trPl['msg'] ?? '') !== '' ? $trPl['msg'] . ' Mientras tanto, puedes pegar las notas.' : 'La transcripción todavía no está lista. Mientras tanto, puedes pegar las notas.', 'error');
+            $textoPl = (string)$trPl['texto'];
+        } else {
+            $textoPl = (string)($_POST['notas'] ?? '');
+        }
+        $extraPl = trim((string)($_POST['extra'] ?? ''));
+        if ($extraPl !== '') $textoPl .= "\n\nNOTAS QUE AGREGÓ QUIEN ARMA EL CRONOGRAMA:\n" . $extraPl;
+        $rPl = PlanEstrategico::armarConIA($lunesPl, $textoPl, $fuentePl, !empty($_POST['reemplazar']), $yoPl);
+        if (is_string($rPl)) redirigir($volverPl, $rPl, 'error');
+        redirigir($volverPl, $rPl['nuevos']
+            ? 'Listo: la IA armó ' . $rPl['nuevos'] . ($rPl['nuevos'] === 1 ? ' pendiente' : ' pendientes') . ' de la semana; ' . $rPl['enPanel'] . ' ya ' . ($rPl['enPanel'] === 1 ? 'estaba' : 'estaban') . ' en el panel. Revísalos y ajusta lo que haga falta.'
+            : 'La IA no encontró pendientes nuevos (los que mencionó ya estaban en la semana).');
 
     /* ---------- Recursos de diseño (diseno.php · lib/design/Diseno.php) ---------- */
     case 'diseno_guardar':

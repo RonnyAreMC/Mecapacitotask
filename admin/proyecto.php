@@ -1247,11 +1247,11 @@ if ($conSprints) {
           <button class="btn-outline btn-meca btn-sm btn-neutro" title="Ver ese rango"><i class="fa-solid fa-filter"></i></button>
         </form>
         <?= $radVistas ?>
-        <?php // Crear sobre el kanban, como en el celular (verde: agregar) ?>
+        <?php // Crear sobre el kanban, como en el celular: el «+» verde, solo ícono con su tooltip ?>
         <?php if ($puedeTareas): ?>
-        <button type="button" class="btn-primary btn-meca btn-agregar btn-sm kb-nueva" onclick="document.getElementById('dlg-nueva-tarea').showModal()"><?= UI::iconoDS('mas', 16) ?> Nueva tarea</button>
+        <button type="button" class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde kb-nueva" onclick="document.getElementById('dlg-nueva-tarea').showModal()" aria-label="Nueva tarea" data-ds-tip="Nueva tarea"><?= UI::iconoDS('mas', 20) ?></button>
         <?php elseif ($puedePropia): ?>
-        <button type="button" class="btn-primary btn-meca btn-agregar btn-sm kb-nueva" data-act-abrir="dlg-act-propia"><?= UI::iconoDS('mas', 16) ?> Tarea propia</button>
+        <button type="button" class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde kb-nueva" data-act-abrir="dlg-act-propia" aria-label="Tarea propia" data-ds-tip="Tarea propia"><?= UI::iconoDS('mas', 20) ?></button>
         <?php endif; ?>
       </div>
     </div>
@@ -1507,13 +1507,9 @@ $pmEditarAttr = fn(array $t) => e(json_encode([
   <div class="pm-tareas__cab">
     <h2 class="pm-tareas__tit font-display">Tareas <span class="pm-tareas__n" data-pm-cuenta><?= count($visibles) ?></span></h2>
     <?php if ($puedeTareas): ?>
-    <button type="button" class="btn-primary btn-meca btn-agregar btn-sm" onclick="document.getElementById('dlg-nueva-tarea').showModal()">
-      <i class="fa-solid fa-plus"></i> Nueva tarea
-    </button>
+    <button type="button" class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde" onclick="document.getElementById('dlg-nueva-tarea').showModal()" aria-label="Nueva tarea" data-ds-tip="Nueva tarea"><?= UI::iconoDS('mas', 20) ?></button>
     <?php elseif ($puedePropia): ?>
-    <button type="button" class="btn-primary btn-meca btn-agregar btn-sm" data-act-abrir="dlg-act-propia">
-      <?= UI::iconoDS('mas', 16) ?> Tarea propia
-    </button>
+    <button type="button" class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde" data-act-abrir="dlg-act-propia" aria-label="Tarea propia" data-ds-tip="Tarea propia"><?= UI::iconoDS('mas', 20) ?></button>
     <?php endif; ?>
   </div>
 

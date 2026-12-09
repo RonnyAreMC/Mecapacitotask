@@ -192,6 +192,14 @@ class UI
       <?= UI::icono(UI::hayIcono('ds-reuniones') ? 'ds-reuniones' : 'ds-agenda') ?> <span class="truncate">Agenda</span>
     </a>
     <?php endif; ?>
+    <?php // Planificación estratégica (planificacion.php): gerencia, subgerencia, coordinaciones y admin
+    if (Auth::usuario() && is_file(__DIR__ . '/../../planificacion.php') && is_file(__DIR__ . '/../team/Perfiles.php')):
+        require_once __DIR__ . '/../team/Perfiles.php';
+        if (Perfiles::puedePlanificar(Auth::usuario())): ?>
+    <a href="planificacion.php" class="sidebar-link <?= $activo === 'planificacion' ? 'active' : '' ?>" title="Planificación estratégica: la reunión semanal y lo que se acordó">
+      <?= UI::icono('ds-ruta') ?> <span class="truncate">Planificación</span>
+    </a>
+    <?php endif; endif; ?>
     <?php
     // Correo InnoTech con su propio lugar en el menú (antes solo se llegaba desde Notificaciones)
     $nCorreoMenu = null;

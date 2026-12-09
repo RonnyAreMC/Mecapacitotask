@@ -101,6 +101,9 @@ final class IA
         'release_general'    => ['Releases: resumen del avance', 'Releases',
                                  'El estado general del programa por equipo y por release, para la gerencia.',
                                  'openai:gpt-4.1-mini', 'gemini:gemini-2.5-flash'],
+        'plan_estrategico'   => ['Planificación estratégica semanal', 'Planificación',
+                                 'Lee la transcripción o las notas de la reunión semanal de subgerencia y coordinaciones y arma el cronograma de pendientes de la semana, marcando qué ya está en el panel.',
+                                 'openai:gpt-4.1-mini', 'gemini:gemini-2.5-flash'],
     ];
 
     /**
