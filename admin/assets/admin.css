@@ -10916,7 +10916,11 @@ dialog.ds-modal.dlg-traspaso { width: min(720px, calc(100vw - 32px)); }
 .kanban .kb-col { padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--ec, var(--pc)) 7%, var(--n-bg)); }
 .kanban .kb-head { padding: 10px 12px; border-radius: 13px; background: color-mix(in srgb, var(--ec, var(--pc)) 16%, var(--n-bg)); box-shadow: none;
   font-size: .86rem; letter-spacing: 0; text-transform: none; }
-.kanban .kb-count { background: var(--ec, var(--pc)); color: #fff; box-shadow: none; font-weight: 800; }
+/* Encabezado de color sólido: texto, ícono y número en blanco (le gana al color del estado, que va con !important) */
+.kanban .kb-head { background: var(--ec, var(--pc)); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--ec, var(--pc)) 80%, transparent); }
+.kanban .kb-head[class*="estado-"] { color: #fff !important; }
+.kanban .kb-head .ico { color: #fff; }
+.kanban .kb-count { background: rgb(255 255 255 / .24); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); font-weight: 800; }
 .kanban .kb-cards { padding: 2px; }
 .kanban .kb-card { border-color: color-mix(in srgb, var(--ec, var(--pc)) 22%, var(--n-bg)); box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
 .kanban .kb-card:hover { border-color: color-mix(in srgb, var(--ec, var(--pc)) 55%, var(--n-bg)); box-shadow: 0 8px 18px color-mix(in srgb, var(--ec, var(--pc)) 14%, transparent); }
@@ -11035,10 +11039,13 @@ html.dark .pf-persona__ultimo.is-quieto { color: #FCD34D; }
 .pe-semana__txt b { color: var(--ink, #2D3E50); font-size: .95rem; white-space: nowrap; }
 .pe-semana__txt small { color: var(--ink-muted, #5A6B7E); font-size: .74rem; }
 .pe-h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink, #2D3E50); font: 800 1rem/1.3 var(--font-display, inherit); }
-.pe-h2 .mc-icon { color: var(--ink-muted, #5A6B7E); }
+.pe-h2 .mc-tile { width: 32px; height: 32px; border-radius: 10px; }
 /* La reunión de la semana */
 .pe-reu { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
-.pe-reu__ico { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--tone-azul-bg, #E8F0FE); color: var(--tone-azul-fg, #1F63D6); }
+.pe-reu__ico { flex: none; display: block; width: 48px; height: 48px; border-radius: 13px; box-shadow: 0 6px 14px -6px rgba(11, 92, 255, .55); }
+/* Acciones de cada pendiente con su color (nada en gris) */
+.mc-iconbtn.pe-ac--cian { --_fg: var(--tone-cian-fg, #04739B); --_bgh: var(--tone-cian-bg, #E1F6FD); --_fgh: var(--tone-cian-fg, #04739B); }
+.mc-iconbtn.pe-ac--naranja { --_fg: var(--tone-naranja-fg, #B45309); --_bgh: var(--tone-naranja-bg, #FFF1E6); --_fgh: var(--tone-naranja-fg, #B45309); }
 .pe-reu__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pe-reu__txt b { overflow: hidden; color: var(--ink, #2D3E50); font-size: .98rem; white-space: nowrap; text-overflow: ellipsis; }
 .pe-reu__txt small { color: var(--ink-muted, #5A6B7E); font-size: .82rem; }

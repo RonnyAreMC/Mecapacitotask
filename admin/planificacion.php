@@ -54,9 +54,9 @@ $nNo = count(array_filter($items, fn($it) => $it['estadoVivo'] === 'no'));
 $ant = date('Y-m-d', strtotime($lunes . ' -7 days'));
 $sig = date('Y-m-d', strtotime($lunes . ' +7 days'));
 $acciones = '<nav class="pe-semana" aria-label="Semana">'
-    . '<a class="mc-iconbtn" href="planificacion.php?semana=' . $ant . '" aria-label="Semana anterior" data-ds-tip="Semana anterior">' . UI::iconoDS('chevron-izq', 18) . '</a>'
+    . '<a class="mc-iconbtn mc-iconbtn--primary" href="planificacion.php?semana=' . $ant . '" aria-label="Semana anterior" data-ds-tip="Semana anterior">' . UI::iconoDS('chevron-izq', 18) . '</a>'
     . '<span class="pe-semana__txt"><b>' . e(PlanEstrategico::rango($lunes)) . '</b><small>' . ($esActual ? 'Esta semana' : ($lunes < PlanEstrategico::lunes() ? 'Semana pasada' : 'Semana que viene')) . '</small></span>'
-    . '<a class="mc-iconbtn" href="planificacion.php?semana=' . $sig . '" aria-label="Semana siguiente" data-ds-tip="Semana siguiente">' . UI::iconoDS('chevron-der', 18) . '</a>'
+    . '<a class="mc-iconbtn mc-iconbtn--primary" href="planificacion.php?semana=' . $sig . '" aria-label="Semana siguiente" data-ds-tip="Semana siguiente">' . UI::iconoDS('chevron-der', 18) . '</a>'
     . (!$esActual ? '<a class="mc-btn mc-btn--ghost mc-btn--sm" href="planificacion.php"><span class="mc-btn__label">Hoy</span></a>' : '')
     . '</nav>'
     . '<button type="button" class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde" data-pe-nuevo aria-label="Agregar pendiente" data-ds-tip="Agregar pendiente">' . UI::iconoDS('mas', 20) . '</button>';
@@ -76,7 +76,7 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
 <div class="ds pe" data-pe-pagina>
 
   <section class="mc-card pe-reu" aria-label="La reunión de la semana">
-    <span class="pe-reu__ico" aria-hidden="true"><?= UI::iconoDS('reuniones', 24) ?></span>
+    <img class="pe-reu__ico" src="assets/apis/zoom-app.svg" width="48" height="48" alt="" aria-hidden="true"><?php // la reunión va por Zoom ?>
     <?php if ($reunion):
         $tsR = (int)$reunion['_ts'];
         $finR = $tsR + max(1, (int)($reunion['duracion'] ?? 60)) * 60;
@@ -91,7 +91,7 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
       <?php if ($estR !== 'paso' && preg_match('#^https?://#i', trim((string)($reunion['join_url'] ?? '')))): ?>
       <a class="mc-btn mc-btn--success mc-btn--md" href="reunion_entrar.php?id=<?= (int)$reunion['id'] ?>"><?= UI::iconoDS('video', 18) ?><span class="mc-btn__label">Entrar</span></a>
       <?php endif; ?>
-      <a class="mc-iconbtn" href="reunion.php?id=<?= (int)$reunion['id'] ?>&amp;desde=agenda" aria-label="Ver la reunión" data-ds-tip="Ver la reunión (grabación, transcripción y acta)"><?= UI::iconoDS('ver', 18) ?></a>
+      <a class="mc-iconbtn mc-iconbtn--tinte" href="reunion.php?id=<?= (int)$reunion['id'] ?>&amp;desde=agenda" aria-label="Ver la reunión" data-ds-tip="Ver la reunión (grabación, transcripción y acta)"><?= UI::iconoDS('ver', 18) ?></a>
       <button type="button" class="mc-iconbtn mc-iconbtn--tinte" data-pe-ia="<?= $estR === 'paso' ? 'transcripcion' : 'notas' ?>" aria-label="Armar la semana con la IA" data-ds-tip="<?= $iaLista ? 'Armar la semana con la IA' : 'La IA no está configurada en la consola' ?>"<?= $iaLista ? '' : ' disabled' ?>><?= UI::iconoDS('ia', 20) ?></button>
     </div>
     <?php else: ?>
@@ -100,7 +100,7 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
       <small>Elijan el día: se agenda en Zoom con su grabación y, con la transcripción, la IA arma la semana.</small>
     </div>
     <div class="pe-reu__acc">
-      <a class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde" href="<?= e(PlanEstrategico::urlCrearReunion($lunes, PlanEstrategico::participantes($miembros))) ?>" aria-label="Crear la reunión de la semana" data-ds-tip="Crear la reunión de la semana"><?= UI::iconoDS('mas', 20) ?></a>
+      <a class="mc-iconbtn mc-iconbtn--solido mc-iconbtn--verde" href="<?= e(PlanEstrategico::urlCrearReunion($lunes, PlanEstrategico::participantes($miembros))) ?>" aria-label="Crear la reunión de la semana en Zoom" data-ds-tip="Crear la reunión de la semana en Zoom"><?= UI::iconoDS('mas', 20) ?></a>
       <button type="button" class="mc-iconbtn mc-iconbtn--tinte" data-pe-ia="notas" aria-label="Armar la semana con la IA a partir de notas" data-ds-tip="<?= $iaLista ? 'Armar la semana con la IA a partir de notas' : 'La IA no está configurada en la consola' ?>"<?= $iaLista ? '' : ' disabled' ?>><?= UI::iconoDS('ia', 20) ?></button>
     </div>
     <?php endif; ?>
@@ -108,7 +108,7 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
 
   <?php if (trim((string)$semana['resumen']) !== ''): ?>
   <section class="mc-card pe-resumen" aria-label="Lo que se habló">
-    <h2 class="pe-h2"><?= UI::iconoDS('ia', 18) ?> Lo que se habló</h2>
+    <h2 class="pe-h2"><span class="mc-tile mc-tile--cian" aria-hidden="true"><?= UI::iconoDS('ia', 18) ?></span> Lo que se habló</h2>
     <p><?= nl2br(e((string)$semana['resumen'])) ?></p>
     <?php if (!empty($semana['armado_en'])): ?><small>Lo armó la IA con <?= ($semana['fuente'] ?? '') === 'transcripcion' ? 'la transcripción de la reunión' : 'las notas' ?>
       <?= (int)($semana['armado_por'] ?? 0) ? 'a pedido de ' . e($corto((int)$semana['armado_por'])) : '' ?> · <?= e(date('j/m H:i', strtotime((string)$semana['armado_en']))) ?></small><?php endif; ?>
@@ -117,7 +117,7 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
 
   <section class="mc-card pe-crono" aria-labelledby="pe-crono-t">
     <header class="pe-crono__cab">
-      <h2 class="pe-h2" id="pe-crono-t"><?= UI::iconoDS('agenda', 18) ?> Cronograma de la semana</h2>
+      <h2 class="pe-h2" id="pe-crono-t"><span class="mc-tile mc-tile--azul" aria-hidden="true"><?= UI::iconoDS('agenda', 18) ?></span> Cronograma de la semana</h2>
       <?php if ($nTotal): ?>
       <span class="pe-cuentas">
         <span class="rs-tag rs-tag--azul"><?= $nTotal ?> <?= $nTotal === 1 ? 'pendiente' : 'pendientes' ?></span>
@@ -158,18 +158,18 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
             <?= $chipEstado($est) ?>
             <span class="pe-item__acc">
               <?php if ($it['tipo'] === 'nuevo'): ?>
-              <?= $formAccion('plan_item_requerimiento', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm" aria-label="Pasarlo al panel como requerimiento" data-ds-tip="Pasarlo al panel como requerimiento">' . UI::iconoDS('requerimiento', 16) . '</button>') ?>
+              <?= $formAccion('plan_item_requerimiento', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm pe-ac--cian" aria-label="Pasarlo al panel como requerimiento" data-ds-tip="Pasarlo al panel como requerimiento">' . UI::iconoDS('requerimiento', 16) . '</button>') ?>
               <?php endif; ?>
               <?php if (!$it['hechoPanel']): ?>
               <?= $est === 'hecho'
-                  ? $formAccion('plan_item_estado', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm" aria-label="Volver a pendiente" data-ds-tip="Volver a pendiente">' . UI::iconoDS('reintentar', 16) . '</button>', '<input type="hidden" name="estado" value="pendiente">')
+                  ? $formAccion('plan_item_estado', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--primary" aria-label="Volver a pendiente" data-ds-tip="Volver a pendiente">' . UI::iconoDS('reintentar', 16) . '</button>', '<input type="hidden" name="estado" value="pendiente">')
                   : $formAccion('plan_item_estado', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--success" aria-label="Marcar hecho" data-ds-tip="Marcar hecho">' . UI::iconoDS('check', 16) . '</button>', '<input type="hidden" name="estado" value="hecho">') ?>
               <?php if ($est !== 'no'): ?>
-              <?= $formAccion('plan_item_estado', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm" aria-label="No se hizo" data-ds-tip="No se hizo">' . UI::iconoDS('cerrar', 16) . '</button>', '<input type="hidden" name="estado" value="no">') ?>
+              <?= $formAccion('plan_item_estado', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm pe-ac--naranja" aria-label="No se hizo" data-ds-tip="No se hizo">' . UI::iconoDS('cerrar', 16) . '</button>', '<input type="hidden" name="estado" value="no">') ?>
               <?php endif; ?>
               <?php endif; ?>
-              <button type="button" class="mc-iconbtn mc-iconbtn--sm" aria-label="Editar" data-ds-tip="Editar" data-pe-editar="<?= e($datosItem($it)) ?>"><?= UI::iconoDS('editar', 16) ?></button>
-              <?= $formAccion('plan_item_quitar', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm" aria-label="Quitar" data-ds-tip="Quitar">' . UI::iconoDS('eliminar', 16) . '</button>', '',
+              <button type="button" class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--primary" aria-label="Editar" data-ds-tip="Editar" data-pe-editar="<?= e($datosItem($it)) ?>"><?= UI::iconoDS('editar', 16) ?></button>
+              <?= $formAccion('plan_item_quitar', $it['id'], '<button class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--danger" aria-label="Quitar" data-ds-tip="Quitar">' . UI::iconoDS('eliminar', 16) . '</button>', '',
                     ' data-confirmar="Se quita «' . e(mb_substr($it['texto'], 0, 80)) . '» de la semana. Lo que tenga en el panel no se toca." data-confirmar-titulo="¿Quitar este pendiente?" data-confirmar-ok="Sí, quitar"') ?>
             </span>
           </footer>
@@ -183,7 +183,7 @@ $formAccion = function (string $accion, string $iid, string $contenido, string $
 
   <?php $historial = array_values(array_filter(PlanEstrategico::semanas(), fn($s) => $s['semana'] !== $lunes)); ?>
   <section class="mc-card pe-hist" aria-labelledby="pe-hist-t">
-    <h2 class="pe-h2" id="pe-hist-t"><?= UI::iconoDS('reloj', 18) ?> Historial de semanas</h2>
+    <h2 class="pe-h2" id="pe-hist-t"><span class="mc-tile mc-tile--naranja" aria-hidden="true"><?= UI::iconoDS('reloj', 18) ?></span> Historial de semanas</h2>
     <?php if ($historial): ?>
     <ul class="pe-hist__lista">
       <?php foreach (array_slice($historial, 0, 26) as $s):
