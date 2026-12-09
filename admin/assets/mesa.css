@@ -4,7 +4,13 @@
    is-pasado (ya pasó, con su check), is-vivo (en vivo, con pulso)
    e is-mio (los de quien mira, resaltados).
    ========================================================= */
-.ma-pagina { display: grid; gap: var(--space-5); max-width: 1200px; }
+.ma-pagina { display: grid; gap: var(--space-5); max-width: 1760px; }
+/* Usa el ancho de la pantalla como el resto del panel (antes se quedaba en 1200 px pegada a la
+   izquierda, con un hueco grande a la derecha). En monitores muy anchos, la mesa y su título
+   quedan juntos y centrados, sin estirarse de más. */
+@media (min-width: 2100px) {
+  .ma-pagina, .page-head:has(~ .ma-pagina) { width: 100%; max-width: 1760px; margin-inline: auto; }
+}
 
 /* ---- Ahora: la cabecera y una fila por sala ---- */
 .ma-ahora { overflow: hidden; }
@@ -239,4 +245,9 @@ dialog.ds-modal.ma-dlg--sm { width: min(420px, calc(100vw - 16px)); }
 @media (prefers-reduced-motion: reduce) {
   .ma-pulso::after { animation: none; }
   .ma-barra__lleno, .ma-semana__chev { transition: none; }
+}
+/* Pantallas anchas: los turnos del día van junto a la persona (no flotando en el medio) y el
+   espacio que sobra queda antes de «Entrar», como en una tabla */
+@media (min-width: 1500px) {
+  .ma-sf { grid-template-columns: 10.5rem minmax(260px, max-content) minmax(0, 1fr) auto; column-gap: var(--space-6, 24px); }
 }

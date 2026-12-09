@@ -151,6 +151,7 @@ function actualizarPanel(array $opc): void
         'colaborador.php'   => ['Traspaso::casilla', 'mb-baja-traspaso', 'dlg-baja', 'kp-tiles'],
         'scripts/cron_recordatorios.php' => ['Feriados::hoy', 'cronCallado', "'id' => (int)(\$r['id']"],
         'lib/core/Models.php'    => ['function compartidaCon', "'propia' => 'tarea propia'", 'function smRelevoDe', 'function darDeBaja', 'function marcarAvisado', 'function proyectosDe', 'class VideoExternoRepo', 'cierre_adjuntos', "'zoom_cuenta' => preg_replace", 'function correccionesDe', 'function entregaDe', 'function equiposDe', "'impedimento']", 'function correosAvisos', 'function respaldos', 'ds-programadores', 'ds-design-system', 'telefonoValido', 'ds-disenadores', "'origen'", 'function agregadaPor', 'function agregarColaborador', 'function cambiosHistoria', 'function colaboradoresDe(array $t)', 'function mezclar(array $def', 'desde Claude Code', "'cancelado'  => ['Cancelado'", "', desde Claude Code'"],
+        'assets/mesa.css'           => ['.page-head:has(~ .ma-pagina)', 'max-width: 1760px'],
         'lib/design/Diseno.php'     => ['function guardarArchivos', 'const CATEGORIAS', 'function puedeAdministrar'],
         'diseno.php'                => ['mc-btn--success mc-btn--sm" for="dz-portada-inp', 'dz-paso3', 'DZ_ICONOS', 'data-dz-pagina', 'dlg-dz', 'tpl-dz-enlace', "iconoDS('abrir-afuera'"],
         'diseno_archivo.php'        => ['HTTP_RANGE', 'session_write_close'],
