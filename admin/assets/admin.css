@@ -11311,3 +11311,23 @@ html.dark .cd-nivel--ambar { background: rgba(180, 83, 9, .24); color: #FCD34D; 
 .gx-graficos { }
 .gx-graf-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px 24px; align-items: start; }
 .gx-graf { min-height: 160px; }
+/* Panel de gestión: filas clickeables, ranking y detalle de persona */
+.gx-tr--click { cursor: pointer; }
+.gx-tr--click:hover { background: var(--surface-hover, #E8F5FC); }
+.gx-persona__nom { color: var(--ink, #2D3E50); font-weight: 700; text-decoration: none; }
+.gx-persona__nom:hover { color: var(--primary-ink, #1F63D6); text-decoration: underline; }
+.gx-rank__lista { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.gx-rank__fila { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-top: 1px solid var(--line, #DFE9F0); cursor: pointer; }
+.gx-rank__fila:first-child { border-top: 0; }
+.gx-rank__fila:hover { background: var(--surface-hover, #E8F5FC); border-radius: 10px; }
+.gx-rank__pos { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--surface-sunken, #EEF4F9); color: var(--ink-muted, #5A6B7E); font-weight: 800; font-size: .8rem; }
+.gx-rank__pos--1 { background: #FEF3C7; color: #B45309; } .gx-rank__pos--2 { background: #E7EDF3; color: #475569; } .gx-rank__pos--3 { background: #FBEDE7; color: #B45309; }
+.gx-rank__nom { flex: 1; min-width: 0; color: var(--ink, #2D3E50); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-rank__nom:hover { color: var(--primary-ink, #1F63D6); text-decoration: underline; }
+.gx-rank__cifras { flex: none; color: var(--ink-muted, #5A6B7E); font-size: .8rem; } .gx-rank__cifras b { color: var(--ink, #2D3E50); }
+.gxd-cab { display: flex; align-items: center; gap: 16px; }
+.gxd-cab__txt b { display: block; color: var(--ink, #2D3E50); font: 800 1.25rem/1.2 var(--font-display, inherit); }
+.gxd-cab__txt small { color: var(--ink-muted, #5A6B7E); font-size: .85rem; }
+.gxd-kpi { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.gxd-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+@container cl (max-width: 560px) { .gx-rank__cifras { display: none; } }

@@ -65,6 +65,28 @@ UI::cabecera('<span class="cl-titulo-ico" style="background:var(--tone-azul-bg,#
   </section>
   <?php endif; ?>
 
+  <?php // Ranking: quién más movió esta semana (toda la gente junta)
+  $ranking = $todas; usort($ranking, fn($a, $b) => [$b['actividad'], $b['hechas7']] <=> [$a['actividad'], $a['hechas7']]);
+  $ranking = array_slice($ranking, 0, 12);
+  if (count($todas) > 2 && $ranking[0]['actividad'] > 0): ?>
+  <section class="mc-card cl-sec gx-rank" aria-labelledby="gx-rank-t">
+    <header class="cl-sec__cab"><h2 class="pe-h2" id="gx-rank-t"><span class="mc-tile mc-tile--amarillo" aria-hidden="true"><?= UI::iconoDS('trofeo', 18) ?></span> Ranking de actividad (7 días)</h2>
+      <p>Quién más movió esta semana: tareas hechas, historias de usuario y reuniones. Toca a cualquiera para ver su detalle.</p></header>
+    <ol class="gx-rank__lista">
+      <?php foreach ($ranking as $i => $f): ?>
+      <li class="gx-rank__fila" tabindex="0" data-href="gestion_persona.php?id=<?= (int)$f['id'] ?>">
+        <span class="gx-rank__pos gx-rank__pos--<?= $i < 3 ? ($i + 1) : 'x' ?>"><?= $i + 1 ?></span>
+        <?= isset($miembros[$f['id']]) ? UI::avatar($miembros[$f['id']], 30) : '' ?>
+        <a class="gx-rank__nom" href="gestion_persona.php?id=<?= (int)$f['id'] ?>"><?= e($f['nombre']) ?></a>
+        <span class="gx-rank__cifras">
+          <b><?= (int)$f['hechas7'] ?></b> hechas<?php if ($f['hu7']): ?> · <b><?= (int)$f['hu7'] ?></b> HU<?php endif; ?> · <b><?= (int)$f['reuniones7'] ?></b> reuniones
+        </span>
+      </li>
+      <?php endforeach; ?>
+    </ol>
+  </section>
+  <?php endif; ?>
+
   <?php foreach ($g['grupos'] as $titulo => $filas): ?>
   <section class="mc-card cl-sec" aria-label="<?= e($titulo) ?>">
     <header class="cl-sec__cab">
@@ -74,10 +96,10 @@ UI::cabecera('<span class="cl-titulo-ico" style="background:var(--tone-azul-bg,#
     <div class="gx-tabla" role="table">
       <div class="gx-tr gx-tr--cab" role="row"><span>Persona</span><span>Hechas 7d</span><span>En curso</span><span>Abiertas</span><span>Atrasadas</span><span>Reuniones</span><span>Últim. actividad</span></div>
       <?php foreach ($filas as $f): ?>
-      <div class="gx-tr<?= $f['sinMov'] ? ' gx-tr--quieto' : ($f['cargado'] ? ' gx-tr--cargado' : '') ?>" role="row">
+      <div class="gx-tr gx-tr--click<?= $f['sinMov'] ? ' gx-tr--quieto' : ($f['cargado'] ? ' gx-tr--cargado' : '') ?>" role="row" tabindex="0" data-href="gestion_persona.php?id=<?= (int)$f['id'] ?>">
         <span class="gx-persona" data-c="Persona">
           <?= isset($miembros[$f['id']]) ? UI::avatar($miembros[$f['id']], 28) : '' ?>
-          <b><?= e($f['nombre']) ?></b>
+          <a class="gx-persona__nom" href="gestion_persona.php?id=<?= (int)$f['id'] ?>"><?= e($f['nombre']) ?></a>
           <?php if ($f['flojo']): ?><span class="gx-tag gx-tag--ambar">bajo</span><?php elseif ($f['cargado']): ?><span class="gx-tag gx-tag--rojo">cargado</span><?php endif; ?>
         </span>
         <span data-c="Hechas 7d"><b class="gx-num<?= $f['hechas7'] === 0 ? ' gx-cero' : '' ?>"><?= (int)$f['hechas7'] ?></b><?php if ($f['hu7']): ?> <small>+<?= (int)$f['hu7'] ?> HU</small><?php endif; ?></span>

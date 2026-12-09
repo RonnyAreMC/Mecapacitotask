@@ -42,3 +42,17 @@
     vivos.length = 0; cajas.forEach(pintar);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 })();
+
+/* Filas clickeables del panel de gestión y del ranking */
+(() => {
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('a, button, input, label')) return;
+    const fila = e.target.closest('[data-href]');
+    if (fila && document.querySelector('.gx')) location.href = fila.getAttribute('data-href');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const fila = e.target.closest?.('.gx-tr--click[data-href], .gx-rank__fila[data-href]');
+    if (fila) location.href = fila.getAttribute('data-href');
+  });
+})();
