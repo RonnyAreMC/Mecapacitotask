@@ -348,11 +348,12 @@ tok="\$MCHUB_TOKEN"
 [ -z "\$tok" ] && tok=\$(grep -m 1 -oE '"MCHUB_TOKEN"[[:space:]]*:[[:space:]]*"[^"]*"' "\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/settings.json" 2>/dev/null | sed -E 's/.*"([^"]*)"\$/\\1/')
 [ -z "\$tok" ] && exit 0
 
-plano=\$(tr -d '\\n\\r' < "\$conf")
+# Solo los dos bloques que hacen falta (el archivo puede ser grande)
+trozo() { tr -d '\\n\\r' < "\$conf" | awk -v k="\$1" -v n="\$2" '{ i = index(\$0, k); if (i) print substr(\$0, i, n) }'; }
 de() { printf '%s' "\$1" | grep -oE "\\"\$2\\"[[:space:]]*:[[:space:]]*\\"[^\\"]*\\"" | head -n 1 | sed -E 's/.*"([^"]*)"\$/\\1/'; }
-case "\$plano" in *'"oauthAccount"'*'"cachedUsageUtilization"'*|*'"cachedUsageUtilization"'*'"oauthAccount"'*) ;; *) exit 0 ;; esac
-cta="\${plano#*\"oauthAccount\"}"; cta="\${cta:0:2500}"
-uso="\${plano#*\"cachedUsageUtilization\"}"; uso="\${uso:0:5000}"
+cta=\$(trozo '"oauthAccount"' 2500)
+uso=\$(trozo '"cachedUsageUtilization"' 5000)
+if [ -z "\$cta" ] || [ -z "\$uso" ]; then exit 0; fi
 email=\$(de "\$cta" emailAddress)
 # El uso guardado tiene que ser de la cuenta que está abierta ahora
 [ "\$(de "\$cta" accountUuid)" = "\$(de "\$uso" accountUuid)" ] || exit 0
