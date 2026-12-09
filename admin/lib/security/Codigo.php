@@ -118,13 +118,26 @@ final class Codigo
         }
         unset($fu);
 
+        // Dueños de token que no están entre los usuarios activos (bloqueados, de baja): se resuelven uno a uno
+        $estadoDe = [];
+        foreach (array_keys($filasU) as $id) $estadoDe[$id] = 'active';
+        $faltan = [];
+        foreach ($tokens as $t) { $uid = (int)($t['user_id'] ?? 0); if ($uid > 0 && !isset($nombreDe[$uid])) $faltan[$uid] = 1; }
+        foreach (array_slice(array_keys($faltan), 0, 25) as $uid) {
+            if (microtime(true) - $t0 > self::MAX_SEGUNDOS) break;
+            [$c, $u] = self::api('/users/' . $uid);
+            if ($c === 200 && $u) { $nombreDe[$uid] = (string)($u['name'] ?? $u['username'] ?? ('#' . $uid)); $estadoDe[$uid] = (string)($u['state'] ?? ''); }
+        }
+
         // Tokens de acceso (los que pueden leer o escribir el repo pesan más)
         $filasT = [];
         foreach ($tokens as $t) {
             $sc = (array)($t['scopes'] ?? []);
+            $uid = (int)($t['user_id'] ?? 0);
             $filasT[] = [
-                'nombre' => mb_substr((string)($t['name'] ?? ''), 0, 60), 'uid' => (int)($t['user_id'] ?? 0),
-                'quien' => $nombreDe[(int)($t['user_id'] ?? 0)] ?? ('#' . (int)($t['user_id'] ?? 0)),
+                'nombre' => mb_substr((string)($t['name'] ?? ''), 0, 60), 'uid' => $uid,
+                'quien' => $nombreDe[$uid] ?? ('#' . $uid),
+                'bloqueado' => ($estadoDe[$uid] ?? '') !== '' && ($estadoDe[$uid] ?? '') !== 'active',
                 'scopes' => array_values(array_intersect($sc, ['api', 'read_api', 'read_repository', 'write_repository'])) ?: $sc,
                 'creado' => (string)($t['created_at'] ?? ''), 'ultimo' => (string)($t['last_used_at'] ?? ''),
                 'vence' => (string)($t['expires_at'] ?? ''), 'repo' => (bool)array_intersect($sc, ['api', 'read_repository', 'write_repository']),
@@ -175,6 +188,13 @@ final class Codigo
                 'quien' => $f['quien'], 'url' => $f['url']];
         }
         foreach ($foto['tokens'] as $t) {
+            if (!empty($t['bloqueado'])) {
+                $s[] = ['nivel' => 'alto', 'clave' => 'tokbloq:' . $t['uid'] . ':' . $t['nombre'], 'ico' => 'candado',
+                    'titulo' => 'Token activo de una cuenta bloqueada',
+                    'detalle' => $t['quien'] . ' (cuenta bloqueada) sigue con el token «' . $t['nombre'] . '» · ' . implode(', ', $t['scopes']) . '. Conviene revocarlo.',
+                    'quien' => $t['quien'], 'url' => ''];
+                continue;
+            }
             if ($t['repo'] && ($nuevo($t['creado']) || $t['vence'] === '')) {
                 $s[] = ['nivel' => $t['vence'] === '' ? 'alto' : 'medio', 'clave' => 'token:' . $t['quien'] . ':' . $t['nombre'], 'ico' => 'api',
                     'titulo' => 'Token que puede bajar el repo' . ($t['vence'] === '' ? ', sin vencimiento' : ' (nuevo)'),

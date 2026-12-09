@@ -100,9 +100,9 @@ UI::cabecera('<span class="cl-titulo-ico cd-titulo-ico" aria-hidden="true">' . U
     <div class="cd-tabla" role="table">
       <div class="cd-tr cd-tr--cab" role="row"><span>Nombre</span><span>De</span><span>Permisos</span><span>Creado</span><span>Último uso</span><span>Vence</span></div>
       <?php foreach (array_slice($tokens, 0, 60) as $t): $repo = !empty($t['repo']); ?>
-      <div class="cd-tr<?= $repo ? ' cd-tr--repo' : '' ?>" role="row">
+      <div class="cd-tr<?= !empty($t['bloqueado']) ? ' cd-tr--repo' : ($repo ? ' cd-tr--repo' : '') ?>" role="row">
         <span data-c="Nombre"><?= $repo ? UI::iconoDS('candado', 14) : '' ?> <?= e((string)$t['nombre']) ?></span>
-        <span data-c="De"><?= e((string)$t['quien']) ?></span>
+        <span data-c="De"><?= e((string)$t['quien']) ?><?= !empty($t['bloqueado']) ? ' <b class="cd-sin">bloqueado</b>' : '' ?></span>
         <span data-c="Permisos"><?= e(implode(', ', (array)$t['scopes'])) ?: '—' ?></span>
         <span data-c="Creado"><?= e($fecha((string)$t['creado'])) ?></span>
         <span data-c="Último uso"><?= e($fecha((string)$t['ultimo'])) ?></span>
