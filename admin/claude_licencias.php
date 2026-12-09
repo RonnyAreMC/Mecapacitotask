@@ -190,8 +190,7 @@ UI::cabecera('<span class="cl-titulo-ico" aria-hidden="true">' . UI::iconoDS('cl
             <button type="button" class="mc-iconbtn mc-iconbtn--sm mc-iconbtn--tinte btn-copiar" data-copiar="<?= e($lineaInstalar) ?>" aria-label="Copiar el comando" data-ds-tip="Copiar"><?= UI::iconoDS('copiar', 16) ?></button></div>
         </li>
         <li><b>Desde ahí llega solo, una o dos veces al día.</b>
-          El token dice quién es; Claude Code dice con qué cuenta trabaja y cuánto lleva gastado. En su barra ve:
-          <span class="cl-muestra">Opus · Mecapacito · semana 41 % · 5 h 23 %</span></li>
+          El token dice quién es; Claude Code dice con qué cuenta trabaja y cuánto lleva gastado. Funciona igual en la terminal y en el editor (Antigravity, VS Code).</li>
       </ol>
       <ul class="cl-notas">
         <li><?= UI::iconoDS('candado', 16) ?><span><b>Aviso de uso de datos.</b> <?= e(ClaudeUso::AVISO) ?></span></li>

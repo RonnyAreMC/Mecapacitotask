@@ -82,8 +82,11 @@ final class ClaudeUso
         $rl = (array)($in['rate_limits'] ?? []);
         $ventana = function (string $k) use ($rl, $ahora): ?array {
             $v = $rl[$k] ?? null;
-            if (!is_array($v) || !is_numeric($v['used_percentage'] ?? null)) return null;
-            $reset = (int)($v['resets_at'] ?? 0);
+            if (!is_array($v)) return null;
+            // De la barra de estado: used_percentage y segundos Unix; del dato que guarda Claude Code: utilization y fecha ISO
+            $v['used_percentage'] = $v['used_percentage'] ?? $v['utilization_precise'] ?? $v['utilization'] ?? null;
+            if (!is_numeric($v['used_percentage'])) return null;
+            $reset = is_numeric($v['resets_at'] ?? null) ? (int)$v['resets_at'] : (int)strtotime((string)($v['resets_at'] ?? ''));
             if ($reset < $ahora - 86400 || $reset > $ahora + 9 * 86400) $reset = 0;
             return ['pct' => round(max(0, min(1000, (float)$v['used_percentage'])), 1), 'reset' => $reset];
         };
@@ -311,9 +314,14 @@ final class ClaudeUso
         return $out;
     }
 
-    /* ---------- Lo que se instala en cada máquina (sin secretos: usa MCHUB_TOKEN) ---------- */
+    /* ---------- Lo que se instala en cada máquina (sin secretos: usa el token que ya está) ---------- */
 
-    /** El script de la barra de estado: ~/.claude/mchub-uso.sh */
+    /**
+     * El script (~/.claude/mchub-uso.sh). Lo llama un hook de Claude Code al terminar
+     * cada respuesta: corre igual en la terminal y en la extensión del editor
+     * (Antigravity, VS Code), donde la barra de estado no existe. Lee el uso que el
+     * propio Claude Code guarda en .claude.json (cachedUsageUtilization).
+     */
     public static function script(string $api): string
     {
         $cada = self::CADA;
@@ -321,54 +329,61 @@ final class ClaudeUso
 #!/usr/bin/env bash
 # InnoTech Hub · reporte de uso de las licencias de Claude
 #
-# Lo llama la barra de estado de Claude Code (statusLine en settings.json).
+# Lo llama un hook de Claude Code (Stop, en settings.json) al terminar cada
+# respuesta; sirve en la terminal y en el editor (Antigravity, VS Code).
 # Una o dos veces al día, con TU token del panel (MCHUB_TOKEN, el mismo de tus
 # tareas), le dice al panel qué cuenta de Claude tienes abierta (correo y plan) y
-# su % de uso de la semana y de las 5 horas. Nada más: ni el contenido de tu
-# trabajo, ni tus archivos, ni tus conversaciones. Las cuentas personales no se
-# guardan. En la barra ves: modelo · cuenta · semana % · 5 h %.
-#
-# ¿Ya tienes tu propia barra? Llámalo desde la tuya:
-#   printf '%s' "\$input" | ~/.claude/mchub-uso.sh >/dev/null
-# Para quitarlo: borra este archivo y la entrada "statusLine" de settings.json.
+# su % de uso de la semana y de las 5 horas, tal como lo guarda Claude Code en
+# .claude.json. Nada más: ni el contenido de tu trabajo, ni tus archivos, ni tus
+# conversaciones, ni el token de tu sesión de Claude. Las cuentas personales no
+# se guardan. No imprime nada.
+# Para quitarlo: borra este archivo y su entrada en "hooks" de settings.json.
 
 API='{$api}'
 CADA={$cada}
-
-entrada=\$(cat)
-plano=\$(printf '%s' "\$entrada" | tr -d '\\n\\r')
-rl=\$(printf '%s' "\$plano" | grep -oE '"rate_limits"[[:space:]]*:[[:space:]]*\\{([^{}]|\\{[^{}]*\\})*\\}' | head -n 1)
-pct() { printf '%s' "\$rl" | grep -oE "\\"\$1\\"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}" | grep -oE '"used_percentage"[[:space:]]*:[[:space:]]*[0-9.]+' | grep -oE '[0-9.]+\$' | head -n 1; }
+exec </dev/null
 conf="\${CLAUDE_CONFIG_DIR:-\$HOME}/.claude.json"
-campo() { grep -m 1 -oE "\\"\$1\\"[[:space:]]*:[[:space:]]*\\"[^\\"]*\\"" "\$conf" 2>/dev/null | sed -E 's/.*"([^"]*)"\$/\\1/'; }
+[ -f "\$conf" ] || exit 0
+tok="\$MCHUB_TOKEN"
+[ -z "\$tok" ] && tok=\$(grep -m 1 -oE '"MCHUB_TOKEN"[[:space:]]*:[[:space:]]*"[^"]*"' "\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/settings.json" 2>/dev/null | sed -E 's/.*"([^"]*)"\$/\\1/')
+[ -z "\$tok" ] && exit 0
 
-sem=\$(pct seven_day)
-cin=\$(pct five_hour)
-cuenta=\$(campo displayName)
+plano=\$(tr -d '\\n\\r' < "\$conf")
+de() { printf '%s' "\$1" | grep -oE "\\"\$2\\"[[:space:]]*:[[:space:]]*\\"[^\\"]*\\"" | head -n 1 | sed -E 's/.*"([^"]*)"\$/\\1/'; }
+case "\$plano" in *'"oauthAccount"'*'"cachedUsageUtilization"'*|*'"cachedUsageUtilization"'*'"oauthAccount"'*) ;; *) exit 0 ;; esac
+cta="\${plano#*\"oauthAccount\"}"; cta="\${cta:0:2500}"
+uso="\${plano#*\"cachedUsageUtilization\"}"; uso="\${uso:0:5000}"
+email=\$(de "\$cta" emailAddress)
+# El uso guardado tiene que ser de la cuenta que está abierta ahora
+[ "\$(de "\$cta" accountUuid)" = "\$(de "\$uso" accountUuid)" ] || exit 0
 
-if [ -n "\$rl" ] && [ -n "\$MCHUB_TOKEN" ] && [ -f "\$conf" ]; then
-  email=\$(campo emailAddress)
-  marca="\${TMPDIR:-/tmp}/mchub-uso-\$(id -u)-\$(printf '%s' "\$email" | tr -c 'a-zA-Z0-9' '_')"
-  ahora=\$(date +%s)
-  antes=\$(cat "\$marca" 2>/dev/null || echo 0)
-  if [ \$((ahora - antes)) -ge "\$CADA" ]; then
-    printf '%s' "\$ahora" > "\$marca"
-    cuerpo=\$(printf '{"cuenta":{"email":"%s","plan":"%s"},%s}' "\$email" "\$(campo planDisplayName)" "\$rl")
-    (curl -s -m 8 -X POST -H "Authorization: Bearer \$MCHUB_TOKEN" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API" >/dev/null 2>&1 &)
-  fi
+marca="\${TMPDIR:-/tmp}/mchub-uso-\$(id -u)-\$(printf '%s' "\$email" | tr -c 'a-zA-Z0-9' '_')"
+ahora=\$(date +%s)
+antes=\$(cat "\$marca" 2>/dev/null || echo 0)
+if [ "\$1" != "--ahora" ] && [ \$((ahora - antes)) -lt "\$CADA" ]; then exit 0; fi
+
+sem=\$(printf '%s' "\$uso" | grep -oE '"seven_day"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}' | head -n 1)
+cin=\$(printf '%s' "\$uso" | grep -oE '"five_hour"[[:space:]]*:[[:space:]]*\\{[^{}]*\\}' | head -n 1)
+[ -z "\$sem\$cin" ] && exit 0
+med=\$(printf '%s' "\$uso" | grep -oE '"fetchedAtMs"[[:space:]]*:[[:space:]]*[0-9]+' | head -n 1 | grep -oE '[0-9]+\$')
+# Un dato de hace más de dos días ya no sirve: se espera a que Claude Code lo refresque
+if [ -n "\$med" ] && [ \$((ahora - \${med%???})) -gt 172800 ]; then exit 0; fi
+rl="\$sem"
+if [ -n "\$sem" ] && [ -n "\$cin" ]; then rl="\$rl,"; fi
+rl="\$rl\$cin"
+printf '%s' "\$ahora" > "\$marca"
+cuerpo=\$(printf '{"cuenta":{"email":"%s","plan":"%s"},"rate_limits":{%s}}' "\$email" "\$(de "\$cta" planDisplayName)" "\$rl")
+if [ "\$1" = "--ahora" ]; then
+  curl -s -m 10 -X POST -H "Authorization: Bearer \$tok" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API"; echo
+else
+  (curl -s -m 8 -X POST -H "Authorization: Bearer \$tok" -H 'Content-Type: application/json' --data-binary "\$cuerpo" "\$API" >/dev/null 2>&1 &)
 fi
-
-modelo=\$(printf '%s' "\$plano" | grep -oE '"display_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 | sed -E 's/.*"([^"]*)"\$/\\1/')
-linea="\${modelo:-Claude}"
-[ -n "\$cuenta" ] && linea="\$linea · \$cuenta"
-[ -n "\$sem" ] && linea="\$linea · semana \${sem%.*} %"
-[ -n "\$cin" ] && linea="\$linea · 5 h \${cin%.*} %"
-printf '%s\\n' "\$linea"
+exit 0
 
 SH;
     }
 
-    /** El instalador (curl … | bash): baja el script, lo pone de barra de estado y muestra el aviso */
+    /** El instalador (curl … | bash): baja el script, lo deja como hook, manda el primer dato y muestra el aviso */
     public static function instalador(string $api): string
     {
         $aviso = wordwrap(self::AVISO, 78, "\n  ");
@@ -380,31 +395,36 @@ mkdir -p "\$HOME/.claude" "\$dir"
 curl -fsSL '{$api}?script=1' -o "\$HOME/.claude/mchub-uso.sh" || { echo "No se pudo bajar el script."; exit 1; }
 chmod +x "\$HOME/.claude/mchub-uso.sh"
 s="\$dir/settings.json"
-if grep -q 'mchub-uso.sh' "\$s" 2>/dev/null; then
-  echo "Listo: ya estaba puesto en tu barra de estado (se actualizó el script)."
-elif grep -q '"statusLine"' "\$s" 2>/dev/null; then
-  echo "Ya tienes tu propia barra de estado. Añade esta línea al final de tu script:"
-  echo "  printf '%s' \\"\\\$input\\" | ~/.claude/mchub-uso.sh >/dev/null"
-elif command -v python3 >/dev/null 2>&1; then
-  python3 - "\$s" <<'PY'
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "\$s" <<'PYEOF'
 import json, os, sys
 p = sys.argv[1]
 d = {}
 if os.path.exists(p) and os.path.getsize(p) > 0:
     with open(p) as f: d = json.load(f)
-d["statusLine"] = {"type": "command", "command": "~/.claude/mchub-uso.sh"}
+# La barra de estado de la versión anterior ya no hace falta
+if isinstance(d.get("statusLine"), dict) and "mchub-uso.sh" in str(d["statusLine"].get("command", "")): del d["statusLine"]
+stop = d.setdefault("hooks", {}).setdefault("Stop", [])
+if not any("mchub-uso.sh" in json.dumps(h) for h in stop):
+    stop.append({"hooks": [{"type": "command", "command": "~/.claude/mchub-uso.sh"}]})
 with open(p, "w") as f: json.dump(d, f, indent=2, ensure_ascii=False); f.write("\\n")
-PY
-  echo "Listo: quedó como tu barra de estado de Claude Code."
+PYEOF
+  echo "Listo: quedó activo en Claude Code (terminal y editor)."
+elif grep -q 'mchub-uso.sh' "\$s" 2>/dev/null; then
+  echo "Listo: ya estaba puesto (se actualizó el script)."
 else
-  echo "Falta un paso: pon esto en \$s"
-  echo '  "statusLine": { "type": "command", "command": "~/.claude/mchub-uso.sh" }'
+  echo "Falta un paso: agrega esto en \$s"
+  echo '  "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "~/.claude/mchub-uso.sh" } ] } ] }'
 fi
-[ -z "\$MCHUB_TOKEN" ] && echo "Ojo: falta tu token (MCHUB_TOKEN). Créalo en el panel: Mi perfil → Claude Code."
+if [ -z "\$MCHUB_TOKEN" ] && ! grep -q '"MCHUB_TOKEN"' "\$s" 2>/dev/null; then
+  echo "Ojo: falta tu token (MCHUB_TOKEN). Créalo en el panel: Mi perfil → Claude Code."
+else
+  printf 'Primer reporte: '; "\$HOME/.claude/mchub-uso.sh" --ahora
+fi
 echo
 echo "Aviso de uso de datos:"
 echo "  {$aviso}"
-echo "Para quitarlo: borra ~/.claude/mchub-uso.sh y la entrada statusLine de settings.json."
+echo "Para quitarlo: borra ~/.claude/mchub-uso.sh y su entrada en hooks de settings.json."
 
 SH;
     }
