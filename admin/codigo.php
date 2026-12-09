@@ -47,18 +47,14 @@ UI::cabecera('<span class="cl-titulo-ico cd-titulo-ico" aria-hidden="true">' . U
       <p><?= $altas ? count($altas) . ' fuerte' . (count($altas) === 1 ? '' : 's') . ' · ' : '' ?><?= count($senales) ?> en total. Una señal no es una acusación: es algo para revisar.</p>
     </header>
     <?php if ($senales): ?>
-    <div class="cd-senales">
+    <ul class="cd-lista">
       <?php foreach (array_slice($senales, 0, 40) as $x): ?>
-      <article class="cd-senal cd-senal--<?= $tono((string)$x['nivel']) ?>">
-        <span class="cd-senal__ico" aria-hidden="true"><?= UI::iconoDS((string)($x['ico'] ?? 'alerta'), 18) ?></span>
-        <div>
-          <b><?= e((string)$x['titulo']) ?></b>
-          <small><?= e((string)$x['detalle']) ?></small>
-        </div>
-        <?php if (!empty($x['url'])): ?><a class="cd-senal__ver mc-iconbtn mc-iconbtn--sm" href="<?= e((string)$x['url']) ?>" target="_blank" rel="noopener" aria-label="Ver en GitLab" data-ds-tip="Ver en GitLab"><?= UI::iconoDS('abrir-afuera', 16) ?></a><?php endif; ?>
-      </article>
+      <li class="cd-fila">
+        <b><span class="cd-nivel cd-nivel--<?= $tono((string)$x['nivel']) ?>"><?= ($x['nivel'] ?? '') === 'alto' ? 'Fuerte' : 'Revisar' ?></span><?= e((string)$x['titulo']) ?></b>
+        <small><?= e((string)$x['detalle']) ?><?php if (!empty($x['url'])): ?> · <a href="<?= e((string)$x['url']) ?>" target="_blank" rel="noopener">ver en GitLab</a><?php endif; ?></small>
+      </li>
       <?php endforeach; ?>
-    </div>
+    </ul>
     <?php else: ?>
     <p class="cl-sec__vacio">Sin señales por ahora. Aquí saldrían llaves SSH nuevas, tokens que bajan el repo, forks a espacios personales y copias de más en una máquina.</p>
     <?php endif; ?>

@@ -205,13 +205,7 @@ class UI
     <a href="claude_licencias.php" class="sidebar-link <?= $activo === 'claude_licencias' ? 'active' : '' ?>" title="Licencias de Claude: cuánto lleva gastado cada cuenta en su semana">
       <?= UI::icono('ds-claude') ?> <span class="truncate">Licencias de Claude</span>
     </a>
-    <?php endif; ?>
-    <?php // Cuidado del código (codigo.php): señales de fuga de código; administración y gerencia
-    if (Auth::usuario() && is_file(__DIR__ . '/../../codigo.php') && (Auth::esAdmin() || (class_exists('Perfiles') && in_array(Perfiles::cargo(Auth::usuario()), ['gerencia', 'subgerencia'], true)))): ?>
-    <a href="codigo.php" class="sidebar-link <?= $activo === 'codigo' ? 'active' : '' ?>" title="Cuidado del código: llaves, tokens, forks y copias locales">
-      <?= UI::icono('ds-candado') ?> <span class="truncate">Cuidado del código</span>
-    </a>
-    <?php endif; ?>
+    <?php endif; /* Cuidado del código va en el grupo GitLab, junto con Despliegues */ ?>
     <?php
     // Correo InnoTech con su propio lugar en el menú (antes solo se llegaba desde Notificaciones)
     $nCorreoMenu = null;
@@ -384,12 +378,20 @@ class UI
         $nPed = (new PedidoRepo())->pendientesPara(Auth::usuario());
         $atajos .= $atajo('pedidos.php', 'pedidos', 'ds-transferencia', 'Pedidos entre equipos' . ($nPed ? ': ' . $nPed . ' abierto(s) para ti o tu equipo' : ''), $nPed);
     }
-    if (puedeVerDeploys()) {   // quien el admin haya dejado entrar
+    // GitLab: lo que toca el repositorio de la empresa (Despliegues y Cuidado del código), bajo un solo ícono
+    $itGit = '';
+    $nDep = 0;
+    if (puedeVerDeploys()) {
         // Contador: tareas completadas que todavía no ha subido nadie (lo que pregunta el PO)
         $depFilas = resumenDeploys(misProyectosDeploys((new ProyectoRepo())->todos()));
         $nDep = array_sum(array_map(fn($f) => count($f['pendientes']), $depFilas));
-        $atajos .= $atajo('deploys.php', 'deploys', 'ds-publicar', 'Despliegues al servidor de pruebas' . ($nDep ? ': ' . $nDep . ' tarea(s) sin subir' : ''), $nDep, false);
+        $itGit .= $navLink('deploys.php', 'deploys', UI::icono('ds-publicar'), 'Despliegues', 'Despliegues al servidor de pruebas' . ($nDep ? ': ' . $nDep . ' tarea(s) sin subir' : ''), $badge($nDep, $nDep . ' tarea(s) sin subir'));
     }
+    if (Auth::usuario() && is_file(__DIR__ . '/../../codigo.php') && (Auth::esAdmin() || (class_exists('Perfiles') && in_array(Perfiles::cargo(Auth::usuario()), ['gerencia', 'subgerencia'], true)))) {
+        $itGit .= $navLink('codigo.php', 'codigo', UI::icono('ds-candado'), 'Cuidado del código', 'Señales de fuga del código: llaves SSH, tokens, forks y copias locales');
+    }
+    echo $navGrupo('GitLab', 'ds-gitlab', $itGit, in_array($activo, ['deploys', 'codigo'], true), $nDep, '', true);
+
     if (Auth::esGestor() && !$esAdminNav) {   // el Scrum Master planifica lo de sus equipos
         $atajos .= $atajo('planificar.php', 'planificar', 'ds-agenda', 'Planificar tareas');
     }
