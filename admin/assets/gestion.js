@@ -56,3 +56,28 @@
     if (fila) location.href = fila.getAttribute('data-href');
   });
 })();
+
+/* Paginador de tablas/listas largas ([data-gx-paginar]) */
+(() => {
+  const svg = (p) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + p + '"/></svg>';
+  document.querySelectorAll('[data-gx-paginar]').forEach((cont) => {
+    const por = Math.max(1, parseInt(cont.dataset.gxPaginar, 10) || 10);
+    const filas = [...cont.children];
+    if (filas.length <= por) return;
+    const total = Math.ceil(filas.length / por);
+    const nav = document.createElement('nav');
+    nav.className = 'gx-pag';
+    (cont.closest('.mc-table') || cont).after(nav);
+    const ir = (p) => {
+      p = Math.max(0, Math.min(total - 1, p));
+      filas.forEach((f, i) => { f.hidden = i < p * por || i >= (p + 1) * por; });
+      nav.innerHTML = '<span class="gx-pag__info">' + (p * por + 1) + '–' + Math.min(filas.length, (p + 1) * por) + ' de ' + filas.length + '</span>'
+        + '<span class="gx-pag__btns">'
+        + '<button type="button" class="mc-iconbtn mc-iconbtn--sm" data-p="' + (p - 1) + '"' + (p === 0 ? ' disabled' : '') + ' aria-label="Anterior">' + svg('M15 6l-6 6 6 6') + '</button>'
+        + '<span class="gx-pag__pag">' + (p + 1) + ' / ' + total + '</span>'
+        + '<button type="button" class="mc-iconbtn mc-iconbtn--sm" data-p="' + (p + 1) + '"' + (p === total - 1 ? ' disabled' : '') + ' aria-label="Siguiente">' + svg('M9 6l6 6-6 6') + '</button></span>';
+    };
+    nav.addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) ir(parseInt(b.dataset.p, 10)); });
+    ir(0);
+  });
+})();

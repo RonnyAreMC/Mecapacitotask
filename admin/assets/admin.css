@@ -11333,3 +11333,9 @@ html.dark .cd-nivel--ambar { background: rgba(180, 83, 9, .24); color: #FCD34D; 
 .gxd-kpi { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .gxd-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
 @container cl (max-width: 560px) { .gx-rank__cifras { display: none; } }
+.gxd-volver { margin: 0 0 10px; }
+.gx-tabla { margin-top: 2px; }
+.gx-pag { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.gx-pag__info { color: var(--ink-muted, #5A6B7E); font-size: .8rem; }
+.gx-pag__btns { display: flex; align-items: center; gap: 8px; }
+.gx-pag__pag { color: var(--ink-2, #3E4C5C); font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; }

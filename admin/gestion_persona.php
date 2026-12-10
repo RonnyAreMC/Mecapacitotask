@@ -35,8 +35,8 @@ $cargo = Perfiles::cargo($m) !== '' ? Perfiles::nombreCargo(Perfiles::cargo($m))
 
 $subt = trim($cargo . ($eq && ($equipos[$eq][0] ?? '') !== $cargo ? ' · ' . ($equipos[$eq][0] ?? '') : ''), ' ·');
 UI::inicio('Gestión · ' . $m['nombre'], 'gestion');
-UI::cabecera('<a class="ph-back" href="gestion.php">' . UI::iconoDS('chevron-izq', 16) . ' Panel de gestión</a>'
-    . '<span class="gxd-head">' . UI::avatar($m, 48) . '<span>' . e($m['nombre']) . '</span></span>',
+echo '<a class="ph-back gxd-volver" href="gestion.php">' . UI::iconoDS('chevron-izq', 16) . ' Panel de gestión</a>';
+UI::cabecera('<span class="gxd-head">' . UI::avatar($m, 48) . '<span>' . e($m['nombre']) . '</span></span>',
     'Su trabajo de los últimos 30 días, con datos del Hub' . ($subt !== '' ? ' · ' . $subt : '') . '.');
 ?>
 <div class="ds cl gx gxd">
@@ -50,43 +50,45 @@ UI::cabecera('<a class="ph-back" href="gestion.php">' . UI::iconoDS('chevron-izq
     <div class="gx-cifra"><b><?= $reuAsis ?>/<?= count($d['reuniones']) ?></b><span>reuniones</span></div>
   </div>
 
-  <section class="mc-card cl-sec" aria-labelledby="gxd-proy">
-    <header class="cl-sec__cab"><h2 class="pe-h2" id="gxd-proy"><span class="mc-tile mc-tile--azul" aria-hidden="true"><?= UI::iconoDS('gitlab', 18) ?></span> Proyectos a los que contribuye</h2>
-      <p>Commits de los últimos 30 días en los repos de sus proyectos.</p></header>
-    <?php if ($d['commits_proyecto']): ?>
-    <ul class="cd-lista">
-      <?php foreach ($d['commits_proyecto'] as $p): ?>
-      <li class="cd-fila"><b><?= e((string)$p['proyecto']) ?> <span class="gx-tag gx-tag--azul"><?= (int)$p['commits'] ?> commits</span></b>
-        <small><?= e((string)$p['repos']) ?><?= ($p['ultimo'] ?? '') !== '' ? ' · último ' . e((string)$p['ultimo']) : '' ?></small></li>
-      <?php endforeach; ?>
-    </ul>
-    <?php else: ?><p class="cl-sec__vacio"><?= e((string)($d['commits_nota'] ?: ($d['sin_commits'] ? 'Sus repositorios no los lee el Hub (correo institucional o equipo de diseño).' : 'Sin commits en los últimos 30 días.'))) ?></p><?php endif; ?>
-  </section>
-
-  <div class="gxd-par">
+  <?php
+  // Una tabla con paginador (lib: assets/gestion.js, [data-gx-paginar])
+  $tabla = function (string $ico, string $tono, string $titulo, string $sub, array $cabs, array $filas, string $vacio, int $por = 10) {
+      ob_start(); ?>
     <section class="mc-card cl-sec">
-      <header class="cl-sec__cab"><h2 class="pe-h2"><span class="mc-tile mc-tile--verde" aria-hidden="true"><?= UI::iconoDS('check', 18) ?></span> Tareas cerradas</h2></header>
-      <?php if ($d['hechas']): ?><ul class="cd-lista"><?php foreach (array_slice($d['hechas'], 0, 20) as $h): ?>
-        <li class="cd-fila"><b><?= e((string)$h['actividad']) ?></b><small><?= e((string)$h['origen']) ?> · <?= e((string)$h['fecha']) ?></small></li>
-      <?php endforeach; ?></ul><?php else: ?><p class="cl-sec__vacio">Sin tareas cerradas en los últimos 30 días.</p><?php endif; ?>
+      <header class="cl-sec__cab"><h2 class="pe-h2"><span class="mc-tile mc-tile--<?= e($tono) ?>" aria-hidden="true"><?= UI::iconoDS($ico, 18) ?></span> <?= e($titulo) ?><?= $filas ? ' <span class="gx-n">' . count($filas) . '</span>' : '' ?></h2><?= $sub !== '' ? '<p>' . e($sub) . '</p>' : '' ?></header>
+      <?php if ($filas): ?>
+      <div class="mc-table gx-tabla"><div class="mc-table__scroll"><table class="mc-table__table">
+        <thead><tr><?php foreach ($cabs as $c): ?><th><?= e($c) ?></th><?php endforeach; ?></tr></thead>
+        <tbody data-gx-paginar="<?= (int)$por ?>">
+          <?php foreach ($filas as $fila): ?><tr><?php foreach ($fila as $cel): ?><td><?= $cel ?></td><?php endforeach; ?></tr><?php endforeach; ?>
+        </tbody>
+      </table></div></div>
+      <?php else: ?><p class="cl-sec__vacio"><?= e($vacio) ?></p><?php endif; ?>
     </section>
-    <section class="mc-card cl-sec">
-      <header class="cl-sec__cab"><h2 class="pe-h2"><span class="mc-tile mc-tile--naranja" aria-hidden="true"><?= UI::iconoDS('reloj', 18) ?></span> En curso</h2></header>
-      <?php if ($d['curso']): ?><ul class="cd-lista"><?php foreach (array_slice($d['curso'], 0, 20) as $c): ?>
-        <li class="cd-fila"><b><?= e((string)$c['titulo']) ?></b><small><?= e((string)($c['origen'] ?: 'Tarea')) ?><?= ($c['limite'] ?? '') !== '' ? ' · entrega ' . e(date('d/m', strtotime((string)$c['limite']))) : '' ?></small></li>
-      <?php endforeach; ?></ul><?php else: ?><p class="cl-sec__vacio">Nada en curso.</p><?php endif; ?>
-    </section>
-  </div>
+  <?php return ob_get_clean(); };
 
-  <?php if ($d['commits']): ?>
-  <section class="mc-card cl-sec">
-    <header class="cl-sec__cab"><h2 class="pe-h2"><span class="mc-tile mc-tile--cian" aria-hidden="true"><?= UI::iconoDS('codigo', 18) ?></span> Últimos commits</h2></header>
-    <ul class="cd-lista"><?php foreach (array_slice($d['commits'], 0, 15) as $c): ?>
-      <li class="cd-fila"><b><?= e((string)$c['mensaje']) ?></b><small><?= e((string)$c['proyecto']) ?> · <?= e((string)$c['fecha']) ?></small></li>
-    <?php endforeach; ?></ul>
-  </section>
-  <?php endif; ?>
+  // Proyectos a los que contribuye
+  echo $tabla('gitlab', 'azul', 'Proyectos a los que contribuye', 'Commits de los últimos 30 días en los repos de sus proyectos.',
+    ['Proyecto', 'Repos', 'Commits', 'Último'],
+    array_map(fn($p) => ['<b>' . e((string)$p['proyecto']) . '</b>', e((string)$p['repos']), '<b>' . (int)$p['commits'] . '</b>', e((string)($p['ultimo'] ?? '—'))], $d['commits_proyecto']),
+    $d['commits_nota'] ?: ($d['sin_commits'] ? 'Sus repositorios no los lee el Hub (correo institucional o equipo de diseño).' : 'Sin commits en los últimos 30 días.'));
+
+  // Tareas cerradas
+  echo $tabla('check', 'verde', 'Tareas cerradas', '', ['Tarea', 'Origen', 'Fecha'],
+    array_map(fn($h) => [e((string)$h['actividad']), e((string)$h['origen']), e((string)$h['fecha'])], $d['hechas']),
+    'Sin tareas cerradas en los últimos 30 días.');
+
+  // En curso
+  echo $tabla('reloj', 'naranja', 'En curso', '', ['Tarea', 'Origen', 'Entrega'],
+    array_map(fn($c) => [e((string)$c['titulo']), e((string)($c['origen'] ?: 'Tarea')), ($c['limite'] ?? '') !== '' ? e(date('d/m/Y', strtotime((string)$c['limite']))) : '—'], $d['curso']),
+    'Nada en curso.');
+
+  // Últimos commits (detalle)
+  if ($d['commits']) echo $tabla('codigo', 'cian', 'Últimos commits', 'Hasta los 30 más recientes.', ['Fecha', 'Proyecto', 'Mensaje'],
+    array_map(fn($c) => [e((string)$c['fecha']), e((string)$c['proyecto']), e((string)$c['mensaje'])], $d['commits']), '', 12);
+  ?>
 
   <p class="cd-pie">Datos del <?= e(date('d/m', strtotime($ini))) ?> al <?= e(date('d/m', strtotime($hoy))) ?>. Los commits salen de los repos de GitLab/GitHub de sus proyectos, cruzados por sus identidades de Git.</p>
 </div>
+<script src="<?= asset('assets/gestion.js') ?>" defer></script>
 <?php UI::fin(); ?>
