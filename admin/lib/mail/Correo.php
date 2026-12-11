@@ -1074,7 +1074,7 @@ final class Correo
     private const MAX_FALLOS = 5;
     /** Cada cuánto se vuelve a contar lo no leído para la campana (segundos). */
     private const REFRESCO = 150;
-    public const TOPE_ADJUNTOS = 20 * 1024 * 1024;
+    public const TOPE_ADJUNTOS = 250 * 1024 * 1024;
 
     public static function conf(): array
     {

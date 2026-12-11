@@ -1490,6 +1490,10 @@ switch ($accion) {
             }
 
             // correo_enviar. Si algo falla, lo escrito vuelve al formulario.
+            // Hasta 250 MB de adjuntos se codifican en base64 en memoria y pueden tardar: damos margen.
+            @ini_set('memory_limit', '1024M');
+            @set_time_limit(600);
+            $topeMbC = (int)(Correo::TOPE_ADJUNTOS / 1048576);
             $_SESSION['correo_borrador'] = [
                 'para' => (string)($_POST['para'] ?? ''), 'cc' => (string)($_POST['cc'] ?? ''), 'cco' => (string)($_POST['cco'] ?? ''),
                 'asunto' => (string)($_POST['asunto'] ?? ''), 'texto' => (string)($_POST['texto'] ?? ''),
@@ -1511,7 +1515,7 @@ switch ($accion) {
                     $tmpC = (string)$_FILES['adjuntos']['tmp_name'][$k];
                     if (!is_uploaded_file($tmpC)) continue;
                     $totalC += (int)filesize($tmpC);
-                    if ($totalC > Correo::TOPE_ADJUNTOS) throw new CorreoError('Los adjuntos pasan de 20 MB en total.', 'uso');
+                    if ($totalC > Correo::TOPE_ADJUNTOS) throw new CorreoError('Los adjuntos pasan de ' . $topeMbC . ' MB en total.', 'uso');
                     $tipoC = 'application/octet-stream';
                     if (class_exists('finfo')) $tipoC = (string)((new finfo(FILEINFO_MIME_TYPE))->file($tmpC) ?: $tipoC);
                     $adjC[] = ['nombre' => (string)$nomC, 'tipo' => $tipoC, 'datos' => (string)file_get_contents($tmpC)];
@@ -1532,7 +1536,7 @@ switch ($accion) {
                     foreach ($adjsOrigC as $a) {
                         if ($a['inline'] && $a['cid'] !== '') continue;
                         $totalC += (int)$a['tam'];
-                        if ($totalC > Correo::TOPE_ADJUNTOS) throw new CorreoError('Con los adjuntos del original se pasa de 20 MB.', 'uso');
+                        if ($totalC > Correo::TOPE_ADJUNTOS) throw new CorreoError('Con los adjuntos del original se pasa de ' . $topeMbC . ' MB.', 'uso');
                         $adjC[] = ['nombre' => $a['nombre'], 'tipo' => $a['tipo'], 'datos' => $a['datos']];
                     }
                 }
