@@ -817,12 +817,17 @@ function correoRedactar(array $yo, array $cuenta, array $carpeta, ?array $base, 
     }
     $reUid = $reUid ?? ($reenviar ? (int)$base['uid'] : 0);
     $titulo = $reenviar ? 'Reenviar' : ($base ? 'Responder' : 'Nuevo correo');
+    // Autoguardado del borrador (solo en el navegador de la persona): una clave por cuenta y por
+    // contexto (correo nuevo, respuesta a X o reenvío de Y). «Prefill» = la vista ya trae texto
+    // (respuesta, reenvío, respuesta de la IA o lo que volvió de un envío fallido).
+    $huboPrefill = ($base !== null) || $deIa || isset($bor);
+    $claveBorrador = 'cr:' . substr(sha1($yoMail . '|' . ($reUid > 0 ? 'f' . $reUid : ($enResp !== '' ? 'r' . $enResp : 'nuevo'))), 0, 16);
     ?>
   <div class="correo-barra correo-barra--msg">
     <a class="mc-btn mc-btn--ghost mc-btn--sm" href="<?= e($base ? correoUrl(['c' => $carpeta['nombre'], 'uid' => $base['uid']]) : correoUrl(['c' => $carpeta['nombre']])) ?>"><?= UI::iconoDS('chevron-izq', 16) ?><span class="mc-btn__label">Cancelar</span></a>
     <h2 class="correo-redactar__titulo"><?= e($titulo) ?></h2>
   </div>
-  <form method="post" action="actions.php" enctype="multipart/form-data" class="correo-redactar">
+  <form method="post" action="actions.php" enctype="multipart/form-data" class="correo-redactar" data-cr-draft="<?= e($claveBorrador) ?>" data-cr-prefill="<?= $huboPrefill ? '1' : '' ?>">
     <input type="hidden" name="accion" value="correo_enviar">
     <input type="hidden" name="c" value="<?= e($carpeta['nombre']) ?>">
     <input type="hidden" name="en_respuesta_a" value="<?= e($enResp) ?>">
@@ -830,6 +835,16 @@ function correoRedactar(array $yo, array $cuenta, array $carpeta, ?array $base, 
     <?php if ($reUid > 0): ?><input type="hidden" name="reenviar_uid" value="<?= $reUid ?>"><?php endif; ?>
     <script type="application/json" id="correo-directorio"><?= json_encode(correoDirectorio((int)$yo['id'], $yoMail), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <p class="correo-redactar__de">De: <b><?= e(trim((string)$yo['nombre'])) ?></b> &lt;<?= e($yoMail) ?>&gt;</p>
+    <div class="mc-alert mc-alert--info mc-alert--compact correo-borrador" role="status" data-cr-aviso hidden>
+      <?= UI::iconoDS('documento', 20, 'mc-alert__icon') ?>
+      <div class="mc-alert__content">
+        <p class="mc-alert__title" data-cr-titulo>Tienes un borrador sin enviar</p>
+        <div class="mc-alert__desc correo-borrador__acc">
+          <button type="button" class="mc-btn mc-btn--primary mc-btn--sm" data-cr-retomar hidden><span class="mc-btn__label">Retomar</span></button>
+          <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm" data-cr-descartar><span class="mc-btn__label">Descartar</span></button>
+        </div>
+      </div>
+    </div>
     <?php
       // Opciones de envío, como en Roundcube: arriba, plegadas; se abren solas si alguna no está en lo normal
       $opcCarpetas = [];
@@ -878,6 +893,58 @@ function correoRedactar(array $yo, array $cuenta, array $carpeta, ?array $base, 
       <button class="mc-btn mc-btn--success mc-btn--md" data-enviar><?= UI::iconoDS('enviar', 18) ?><span class="mc-btn__label">Enviar</span></button>
     </div>
   </form>
+  <script>
+  /* Autoguardado del borrador: solo en el navegador de la persona (localStorage), por cuenta y
+     contexto. Guarda lo escrito mientras redacta y al salir; al volver, ofrece retomarlo. */
+  (function () {
+    var form = document.querySelector('form.correo-redactar[data-cr-draft]');
+    if (!form || !window.localStorage) return;
+    var key = form.getAttribute('data-cr-draft');
+    var prefill = form.getAttribute('data-cr-prefill') === '1';
+    var q = function (n) { return form.querySelector('[name="' + n + '"]'); };
+    var para = q('para'), cc = q('cc'), cco = q('cco'), asunto = q('asunto'), acuse = q('acuse'), dsn = q('dsn');
+    var rt = form.querySelector('[data-editor-rico]');
+    var area = rt && rt.querySelector('.rt-area');
+    var fuente = rt && rt.querySelector('.rt-fuente');
+    var aviso = form.querySelector('[data-cr-aviso]');
+    var btnRe = form.querySelector('[data-cr-retomar]');
+    var btnDe = form.querySelector('[data-cr-descartar]');
+    var ttl = form.querySelector('[data-cr-titulo]');
+    var timer = null;
+
+    var htmlAhora = function () { return area ? area.innerHTML : (fuente ? fuente.value : ''); };
+    var vv = function (el) { return el ? el.value : ''; };
+    var limpio = function (h) { return (h || '').replace(/<[^>]*>/g, '').replace(/[\s ]|&nbsp;/g, ''); };
+    var leer = function () { return { para: vv(para), cc: vv(cc), cco: vv(cco), asunto: vv(asunto), html: htmlAhora(), acuse: !!(acuse && acuse.checked), dsn: !!(dsn && dsn.checked), t: Date.now() }; };
+    var algo = function (d) { return !!(d.para || d.cc || d.cco || d.asunto || limpio(d.html)); };
+    var guardar = function () { try { var d = leer(); algo(d) ? localStorage.setItem(key, JSON.stringify(d)) : localStorage.removeItem(key); } catch (e) {} };
+    var hace = function (t) { var s = Math.max(0, Math.round((Date.now() - t) / 1000)); if (s < 90) return 'hace un momento'; if (s < 3600) return 'hace ' + Math.round(s / 60) + ' min'; if (s < 86400) return 'hace ' + Math.round(s / 3600) + ' h'; var d = Math.round(s / 86400); return 'hace ' + d + (d === 1 ? ' día' : ' días'); };
+    var aplicar = function (d) {
+      if (para) para.value = d.para || ''; if (cc) cc.value = d.cc || ''; if (cco) cco.value = d.cco || ''; if (asunto) asunto.value = d.asunto || '';
+      if (acuse) acuse.checked = !!d.acuse; if (dsn) dsn.checked = !!d.dsn;
+      if (area) area.innerHTML = d.html || ''; if (fuente) fuente.value = d.html || '';
+      if (rt) rt.classList.toggle('rt-vacio', !limpio(d.html));
+      if (area) area.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    var iniciar = function () {
+      var g = null; try { g = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { g = null; }
+      if (g && algo(g)) {
+        if (!prefill) { aplicar(g); if (ttl) ttl.textContent = 'Recuperamos tu borrador (' + hace(g.t) + ')'; if (btnRe) btnRe.hidden = true; }
+        else { if (ttl) ttl.textContent = 'Hay un borrador guardado de este correo (' + hace(g.t) + ')'; if (btnRe) btnRe.hidden = false; }
+        if (aviso) aviso.hidden = false;
+      }
+      if (btnRe) btnRe.addEventListener('click', function () { if (g) aplicar(g); if (aviso) aviso.hidden = true; });
+      if (btnDe) btnDe.addEventListener('click', function () { try { localStorage.removeItem(key); } catch (e) {} if (aviso) aviso.hidden = true; });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+
+    form.addEventListener('input', function () { if (timer) clearTimeout(timer); timer = setTimeout(guardar, 1000); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') guardar(); });
+    window.addEventListener('pagehide', guardar);
+    form.addEventListener('submit', function () { try { localStorage.removeItem(key); } catch (e) {} });
+  })();
+  </script>
     <?php
 }
 
