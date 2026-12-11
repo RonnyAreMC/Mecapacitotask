@@ -676,12 +676,13 @@ final class CorreoMime
             $nombre = 'adjunto-' . (count($res['adjuntos']) + 1) . '.' . $ext;
         }
         $res['adjuntos'][] = [
-            'nombre' => self::nombreArchivo($nombre),
-            'tipo'   => $tipo,
-            'tam'    => strlen($datos),
-            'cid'    => trim((string)($h['content-id'][0] ?? ''), " <>"),
-            'inline' => $cd['valor'] === 'inline',
-            'datos'  => $datos,
+            'nombre'  => self::nombreArchivo($nombre),
+            'tipo'    => $tipo,
+            'tam'     => strlen($datos),
+            'cid'     => trim((string)($h['content-id'][0] ?? ''), " <>"),
+            'inline'  => $cd['valor'] === 'inline',
+            'carpeta' => mb_substr(trim((string)($cd['x-carpeta'] ?? '')), 0, 80),
+            'datos'   => $datos,
         ];
     }
 
@@ -825,9 +826,14 @@ final class CorreoMime
             $nombre = self::nombreArchivo((string)$a['nombre']);
             $ascii  = preg_replace('/[^\x20-\x7e]|"/', '_', $nombre);
             $tipo   = preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~i', (string)$a['tipo']) ? $a['tipo'] : 'application/octet-stream';
+            // Carpeta en la que la persona lo agrupó (p. ej. una HU). Va como parámetro propio:
+            // el panel la lee para mostrar los adjuntos ordenados; otros programas la ignoran.
+            $carpeta = trim((string)preg_replace('/[\x00-\x1f\x7f]+/u', ' ', (string)($a['carpeta'] ?? '')));
+            $carpeta = $carpeta !== '' ? mb_substr($carpeta, 0, 80) : '';
             $cuerpo .= '--' . $b2 . "\r\n"
                 . 'Content-Type: ' . $tipo . '; name="' . $ascii . "\"\r\n"
-                . 'Content-Disposition: attachment; filename="' . $ascii . "\"; filename*=UTF-8''" . rawurlencode($nombre) . "\r\n"
+                . 'Content-Disposition: attachment; filename="' . $ascii . "\"; filename*=UTF-8''" . rawurlencode($nombre)
+                . ($carpeta !== '' ? "; x-carpeta*=UTF-8''" . rawurlencode($carpeta) : '') . "\r\n"
                 . "Content-Transfer-Encoding: base64\r\n\r\n"
                 . chunk_split(base64_encode((string)$a['datos']), 76, "\r\n");
         }

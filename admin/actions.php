@@ -1505,6 +1505,12 @@ switch ($accion) {
             ];
             $adjC = [];
             $totalC = 0;
+            // La carpeta que la persona asignó a cada adjunto, en el mismo orden que los archivos.
+            $carpetasAdjC = (array)($_POST['adjuntos_carpeta'] ?? []);
+            $carpetaAdj = function ($k) use ($carpetasAdjC): string {
+                $v = trim((string)preg_replace('/[\x00-\x1f\x7f]+/u', ' ', (string)($carpetasAdjC[$k] ?? '')));
+                return $v !== '' ? mb_substr($v, 0, 80) : '';
+            };
             if (!empty($_FILES['adjuntos']['name']) && is_array($_FILES['adjuntos']['name'])) {
                 foreach ($_FILES['adjuntos']['name'] as $k => $nomC) {
                     $errU = (int)($_FILES['adjuntos']['error'][$k] ?? UPLOAD_ERR_NO_FILE);
@@ -1518,7 +1524,7 @@ switch ($accion) {
                     if ($totalC > Correo::TOPE_ADJUNTOS) throw new CorreoError('Los adjuntos pasan de ' . $topeMbC . ' MB en total.', 'uso');
                     $tipoC = 'application/octet-stream';
                     if (class_exists('finfo')) $tipoC = (string)((new finfo(FILEINFO_MIME_TYPE))->file($tmpC) ?: $tipoC);
-                    $adjC[] = ['nombre' => (string)$nomC, 'tipo' => $tipoC, 'datos' => (string)file_get_contents($tmpC)];
+                    $adjC[] = ['nombre' => (string)$nomC, 'tipo' => $tipoC, 'carpeta' => $carpetaAdj($k), 'datos' => (string)file_get_contents($tmpC)];
                 }
             }
             // Reenviar: van también los adjuntos del correo original

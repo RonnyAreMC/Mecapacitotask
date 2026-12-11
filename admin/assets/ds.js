@@ -432,29 +432,47 @@ document.addEventListener('click', (e) => {
     const total = caja.querySelector('[data-adjuntos-total]');
     const tope = parseInt(caja.dataset.tope, 10) || 0;
     if (!input || !zona || typeof DataTransfer === 'undefined') return;
-    let archivos = [];
+    // Cada adjunto guarda su archivo y la carpeta (opcional) en la que la persona lo agrupó.
+    let items = [];
+    // Lista de sugerencias de carpetas ya usadas (las mismas para todos los adjuntos).
+    const dlId = (input.id || 'adj') + '-carpetas';
+    let dl = document.getElementById(dlId);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = dlId; caja.appendChild(dl); }
+    const refrescarCarpetas = () => {
+      const nombres = [...new Set(items.map((it) => (it.carpeta || '').trim()).filter(Boolean))];
+      dl.innerHTML = nombres.map((n) => '<option></option>').join('');
+      nombres.forEach((n, i) => { dl.children[i].value = n; });
+    };
     const pintar = () => {
       const dt = new DataTransfer();
-      archivos.forEach((f) => dt.items.add(f));
+      items.forEach((it) => dt.items.add(it.file));
       input.files = dt.files;
       lista.innerHTML = '';
-      archivos.forEach((f, i) => {
+      items.forEach((it, i) => {
+        const f = it.file;
         const li = document.createElement('li');
         li.className = 'ds-adjuntos__item';
         li.innerHTML = '<svg class="mc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg>'
           + '<span class="ds-adjuntos__nombre"></span><small></small>'
+          + '<input type="text" class="ds-adjuntos__carpeta" name="adjuntos_carpeta[]" maxlength="80" autocomplete="off" placeholder="Carpeta (opcional)" aria-label="Carpeta del adjunto">'
           + '<button type="button" class="mc-iconbtn mc-iconbtn--sm ds-adjuntos__quitar"><svg class="mc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>';
         li.querySelector('.ds-adjuntos__nombre').textContent = f.name;
         li.querySelector('small').textContent = tamBonito(f.size);
+        const cp = li.querySelector('.ds-adjuntos__carpeta');
+        cp.value = it.carpeta || '';
+        cp.setAttribute('list', dlId);
+        cp.addEventListener('input', () => { it.carpeta = cp.value; });
+        cp.addEventListener('change', refrescarCarpetas);
         const q = li.querySelector('button');
         q.setAttribute('aria-label', 'Quitar ' + f.name);
-        q.addEventListener('click', () => { archivos.splice(i, 1); pintar(); input.focus(); });
+        q.addEventListener('click', () => { items.splice(i, 1); pintar(); input.focus(); });
         lista.appendChild(li);
       });
-      const suma = archivos.reduce((s, f) => s + f.size, 0);
+      refrescarCarpetas();
+      const suma = items.reduce((s, it) => s + it.file.size, 0);
       const pasa = tope > 0 && suma > tope;
-      total.hidden = !archivos.length;
-      total.textContent = archivos.length + (archivos.length === 1 ? ' archivo' : ' archivos') + ' · ' + tamBonito(suma)
+      total.hidden = !items.length;
+      total.textContent = items.length + (items.length === 1 ? ' archivo' : ' archivos') + ' · ' + tamBonito(suma)
         + (pasa ? ' — pasa del límite de ' + tamBonito(tope) + '. Quita alguno para poder enviar.' : '');
       caja.classList.toggle('is-error', pasa);
       const form = caja.closest('form');
@@ -463,7 +481,7 @@ document.addEventListener('click', (e) => {
     };
     const sumar = (nuevos) => {
       [...nuevos].forEach((f) => {
-        if (!archivos.some((a) => a.name === f.name && a.size === f.size && a.lastModified === f.lastModified)) archivos.push(f);
+        if (!items.some((it) => it.file.name === f.name && it.file.size === f.size && it.file.lastModified === f.lastModified)) items.push({ file: f, carpeta: '' });
       });
       pintar();
     };

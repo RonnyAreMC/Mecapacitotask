@@ -584,20 +584,39 @@ function correoLeer(?array $m, array $carpeta, array $carpetas, array $hilo = []
     <div class="correo-texto"><?= CorreoHtml::texto((string)($m['texto'] ?? '')) ?: '<i>(sin contenido)</i>' ?></div>
     <?php endif; ?>
   </div>
-  <?php if ($visibles): ?>
-  <div class="correo-adjuntos" data-visor-grupo>
-    <?php foreach ($visibles as $i => $a):
-        // PDF e imágenes se abren en el visor del panel (admin.js), con flechas y «Descargar»; lo demás se descarga
-        $tipoVer = correoTipoVisible($a);
-        $urlAdj = correoPagina() . '?' . http_build_query(['correo' => 'adjunto', 'c' => $c, 'uid' => $m['uid'], 'i' => $i] + ($tipoVer !== '' ? ['ver' => 1] : []));
-    ?>
-    <a class="correo-adjunto<?= $tipoVer !== '' ? ' correo-adjunto--ver' : '' ?>" href="<?= e($urlAdj) ?>"<?= $tipoVer !== ''
-        ? ' data-visor data-ext="' . ($tipoVer === 'application/pdf' ? 'pdf' : 'png') . '" data-nombre="' . e($a['nombre']) . '"'
-          . ' data-bajar="' . e(correoPagina() . '?' . http_build_query(['correo' => 'adjunto', 'c' => $c, 'uid' => $m['uid'], 'i' => $i])) . '"' : '' ?>>
-      <span class="correo-adjunto__tipo"><?= UI::icono('adj-' . Correo::claseArchivo((string)$a['nombre'], (string)$a['tipo']), 'correo-adj__ico') ?></span>
-      <span class="correo-adjunto__txt"><b><?= e($a['nombre']) ?></b><small><?= e(correoTam($a['tam'])) . ($tipoVer !== '' ? ' · Ver' : '') ?></small></span>
-      <?= UI::iconoDS($tipoVer !== '' ? 'ver' : 'descargar', 16) ?>
-    </a>
+  <?php if ($visibles):
+      // PDF e imágenes se abren en el visor del panel (admin.js), con flechas y «Descargar»; lo demás se descarga
+      $chipAdj = function (int $i, array $a) use ($c, $m): string {
+          $tipoVer = correoTipoVisible($a);
+          $urlAdj = correoPagina() . '?' . http_build_query(['correo' => 'adjunto', 'c' => $c, 'uid' => $m['uid'], 'i' => $i] + ($tipoVer !== '' ? ['ver' => 1] : []));
+          $h = '<a class="correo-adjunto' . ($tipoVer !== '' ? ' correo-adjunto--ver' : '') . '" href="' . e($urlAdj) . '"';
+          if ($tipoVer !== '') {
+              $h .= ' data-visor data-ext="' . ($tipoVer === 'application/pdf' ? 'pdf' : 'png') . '" data-nombre="' . e($a['nombre']) . '"'
+                  . ' data-bajar="' . e(correoPagina() . '?' . http_build_query(['correo' => 'adjunto', 'c' => $c, 'uid' => $m['uid'], 'i' => $i])) . '"';
+          }
+          return $h . '>'
+              . '<span class="correo-adjunto__tipo">' . UI::icono('adj-' . Correo::claseArchivo((string)$a['nombre'], (string)$a['tipo']), 'correo-adj__ico') . '</span>'
+              . '<span class="correo-adjunto__txt"><b>' . e($a['nombre']) . '</b><small>' . e(correoTam($a['tam']) . ($tipoVer !== '' ? ' · Ver' : '')) . '</small></span>'
+              . UI::iconoDS($tipoVer !== '' ? 'ver' : 'descargar', 16) . '</a>';
+      };
+      // Se agrupan por la carpeta con la que se enviaron: primero los sueltos, luego cada carpeta.
+      $sueltos = $porCarpeta = [];
+      foreach ($visibles as $i => $a) {
+          $cp = trim((string)($a['carpeta'] ?? ''));
+          if ($cp === '') $sueltos[$i] = $a; else $porCarpeta[$cp][$i] = $a;
+      }
+      uksort($porCarpeta, fn($x, $y) => strnatcasecmp((string)$x, (string)$y));
+      $icoCarpeta = '<svg class="mc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3l2 2.2h8a2 2 0 0 1 2 2v7.3a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>';
+  ?>
+  <div class="correo-adjuntos-grupos" data-visor-grupo>
+    <?php if ($sueltos): ?>
+    <div class="correo-adjuntos"><?php foreach ($sueltos as $i => $a) echo $chipAdj($i, $a); ?></div>
+    <?php endif; ?>
+    <?php foreach ($porCarpeta as $cp => $adjs): ?>
+    <section class="correo-adjuntos-carpeta">
+      <p class="correo-adjuntos-carpeta__tit"><?= $icoCarpeta ?><b><?= e($cp) ?></b><small><?= count($adjs) . ($adjs && count($adjs) === 1 ? ' archivo' : ' archivos') ?></small></p>
+      <div class="correo-adjuntos"><?php foreach ($adjs as $i => $a) echo $chipAdj($i, $a); ?></div>
+    </section>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>
@@ -699,7 +718,7 @@ function correoZonaAdjuntos(string $name, string $id, string $etiqueta): string
         . '<label class="ds-adjuntos__zona" for="' . e($id) . '" data-adjuntos-zona>'
         . '<span class="mc-tile mc-tile--sm mc-tile--azul">' . UI::iconoDS('importar', 18) . '</span>'
         . '<span class="ds-adjuntos__txt"><b>Arrastra los archivos aquí o <u>elígelos</u></b>'
-        . '<small>PDF, imágenes, documentos… hasta ' . $mb . ' MB en total</small></span></label>'
+        . '<small>PDF, imágenes, documentos… hasta ' . $mb . ' MB en total · puedes agruparlos en carpetas</small></span></label>'
         . '<ul class="ds-adjuntos__lista" data-adjuntos-lista></ul>'
         . '<p class="ds-adjuntos__total" data-adjuntos-total hidden></p>'
         . '</div>';

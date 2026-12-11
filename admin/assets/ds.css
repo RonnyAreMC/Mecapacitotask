@@ -2139,6 +2139,13 @@ html td.celda-acceso > .inline-form { display: inline-block; }
 .ds-adjuntos__item > .mc-icon { flex: none; color: var(--primary-ink); }
 .ds-adjuntos__nombre { min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .ds-adjuntos__item small { flex: none; color: var(--ink-muted); font-size: var(--mc-fs-xs, .75rem); }
+.ds-adjuntos__carpeta {
+  flex: none; width: 150px; max-width: 42vw; padding: 3px 10px; border: 1px solid var(--line);
+  border-radius: var(--radius-full); background: var(--surface); color: var(--ink); font: inherit;
+  font-size: var(--mc-fs-xs, .75rem);
+}
+.ds-adjuntos__carpeta::placeholder { color: var(--ink-muted); }
+.ds-adjuntos__carpeta:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-weak, rgba(37,99,235,.15)); }
 .ds-adjuntos__quitar { width: 26px; height: 26px; border-radius: 50%; }
 .ds-adjuntos__total { margin: 0; font-size: var(--mc-fs-xs, .75rem); color: var(--ink-muted); }
 .ds-adjuntos.is-error .ds-adjuntos__zona { border-color: var(--danger); }
@@ -2201,6 +2208,15 @@ html td.celda-acceso > .inline-form { display: inline-block; }
 .correo-marco { display: block; width: 100%; min-height: 240px; border: 0; background: #fff; }
 .correo-texto { padding: 20px 24px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.6; color: var(--ink); background: var(--surface); }
 .correo-adjuntos { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+.correo-adjuntos-grupos > :first-child { border-top: 1px solid var(--line); }
+.correo-adjuntos-carpeta .correo-adjuntos { border-top: 0; padding: 6px 24px 18px; }
+.correo-adjuntos-carpeta__tit {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 24px 0;
+  color: var(--ink-muted); font-size: var(--mc-fs-sm, .8125rem); font-weight: 600;
+}
+.correo-adjuntos-carpeta__tit .mc-icon { flex: none; color: var(--primary-ink); }
+.correo-adjuntos-carpeta__tit b { color: var(--ink); }
+.correo-adjuntos-carpeta__tit small { color: var(--ink-muted); font-weight: 500; }
 .correo-adjunto {
   display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 12px 8px 8px;
   border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); text-decoration: none;
