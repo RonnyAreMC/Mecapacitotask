@@ -315,6 +315,9 @@ const ADJUNTOS_PERMITIDOS = [
     'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
     'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
     'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
+    // Comprimidos: el MIME que da libmagic varía según la versión, por eso varias variantes.
+    'zip'  => ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'multipart/x-zip'],
+    'rar'  => ['application/x-rar', 'application/vnd.rar', 'application/x-rar-compressed', 'application/x-rar-compressed; version=5'],
 ];
 
 /**

@@ -54,6 +54,9 @@ $accionesDeCualquiera = [
     // su bandeja, y anotar observaciones en el que tenga asignado (dentro se
     // comprueba que sea suyo).
     'req_terminar', 'req_observar',
+    // Agregar documentos a un requerimiento (también después de terminado): quien
+    // lo gestiona o lo tiene asignado (dentro se comprueba; el supervisor queda fuera).
+    'req_adjuntar',
     // Marcar una corrección (observación con plazo) como corregida: quien lo tiene o el administrador
     'req_obs_estado',
     // Quien tiene un requerimiento suma a un colaborador (solo eso: no cambia
@@ -3110,8 +3113,9 @@ switch ($accion) {
             redirigir($volverAdj, 'Ese requerimiento ya no existe.', 'error');
         }
         $yoAdj = (int)(Auth::usuario()['id'] ?? 0);
-        if (Auth::esSupervisor() || (!esAdmin() && !RequerimientoRepo::tieneAsignado($req, $yoAdj))) {
-            redirigir($volverAdj, 'Solo quien gestiona el requerimiento o lo tiene asignado puede agregar documentos.', 'error');
+        $esCreadorAdj = (int)($req['creado_por'] ?? 0) === $yoAdj;
+        if (Auth::esSupervisor() || (!esAdmin() && !RequerimientoRepo::tieneAsignado($req, $yoAdj) && !$esCreadorAdj)) {
+            redirigir($volverAdj, 'Solo quien gestiona el requerimiento, lo tiene asignado o lo registró puede agregar documentos.', 'error');
         }
         $rechAdj = [];
         $nuevosAdj = array_map(fn($a) => $a + ['subido' => date('Y-m-d H:i'), 'por' => $yoAdj], guardarAdjuntos('adjuntos', 'req_doc_', $rechAdj));

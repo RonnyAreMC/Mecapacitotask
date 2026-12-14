@@ -38,6 +38,10 @@ if (!$puedeVer) {
 }
 // Escriben (observaciones, marcar corregida) quien lo gestiona y quien lo tiene; el supervisor solo mira
 $puedeEscribir = !Auth::esSupervisor() && ($esGestor || $esResp);
+// Agregar documentos (en cualquier estado): además de esos, quien lo registró —aunque
+// su cuenta sea de solo lectura— para que pueda sumar lo que le faltó.
+$esCreador   = (int)($req['creado_por'] ?? 0) === $yoId;
+$puedeAdjuntar = !Auth::esSupervisor() && ($esGestor || $esResp || $esCreador);
 $aqui     = 'requerimiento.php?id=' . $id;
 $estado   = RequerimientoRepo::estadoValido($req['estado'] ?? '');
 $cerrado  = RequerimientoRepo::cerrado($req);
@@ -290,7 +294,7 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
       <?php endif; ?>
     </section>
 
-    <?php if ($adjuntos || $puedeEscribir): ?>
+    <?php if ($adjuntos || $puedeAdjuntar): ?>
     <section class="rq-card">
       <h2 class="rq-card__tit">Documentos<?= $adjuntos ? ' <span class="tabla-count">' . count($adjuntos) . '</span>' : '' ?></h2>
       <?php if ($adjuntos): ?>
@@ -300,10 +304,10 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
           <i class="fa-solid <?= $icoAdj($ext) ?>"></i><span><?= e((string)($a['nombre'] ?? 'Documento')) ?></span></a>
         <?php endforeach; ?>
       </div>
-      <?php elseif ($puedeEscribir): ?>
+      <?php elseif ($puedeAdjuntar): ?>
       <p class="rq-vacio">Todavía no hay documentos. Agrega los que falten; se puede incluso después de terminado.</p>
       <?php endif; ?>
-      <?php if ($puedeEscribir): ?>
+      <?php if ($puedeAdjuntar): ?>
       <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm rq-docs__add" style="margin-top:12px" onclick="document.getElementById('dlg-rq-adjuntar').showModal()"><?= UI::iconoDS('mas', 16) ?><span class="mc-btn__label">Agregar documentos</span></button>
       <?php endif; ?>
     </section>
@@ -403,7 +407,7 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
       <div class="campo"><span>Adjuntos <small>(capturas, PDF, Word, Excel… · también puedes pegar una captura con Ctrl+V)</small></span>
         <?= UI::archivo([
               'name' => 'adjuntos[]', 'multiple' => true, 'maxMB' => 10, 'pegar' => true,
-              'accept' => 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv',
+              'accept' => 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar',
               'ayuda'  => 'máx 10 MB cada uno',
             ]) ?></div>
     </div>
@@ -442,7 +446,7 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
 </dialog>
 <?php endif; ?>
 
-<?php if ($puedeEscribir): /* agregar documentos en cualquier estado, también cerrado */ ?>
+<?php if ($puedeAdjuntar): /* agregar documentos en cualquier estado, también cerrado */ ?>
 <dialog class="ds-modal" id="dlg-rq-adjuntar" aria-labelledby="dlg-rq-adj-t">
   <form method="post" action="actions.php" class="ds" enctype="multipart/form-data">
     <input type="hidden" name="accion" value="req_adjuntar">
@@ -458,7 +462,7 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
       <div class="campo"><span>Documentos <small>(capturas, PDF, Word, Excel… · también puedes pegar una captura con Ctrl+V)</small></span>
         <?= UI::archivo([
               'name' => 'adjuntos[]', 'multiple' => true, 'maxMB' => 10, 'pegar' => true,
-              'accept' => 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv',
+              'accept' => 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar',
               'ayuda'  => 'máx 10 MB cada uno',
             ]) ?></div>
     </div>
