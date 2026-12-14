@@ -911,10 +911,7 @@ function correoRedactar(array $yo, array $cuenta, array $carpeta, ?array $base, 
     <?php $crFirma = class_exists('FirmaCorreo') ? FirmaCorreo::html($yo, $yoMail) : ''; if ($crFirma !== ''): ?>
     <div class="mc-field correo-firma">
       <?= UI::checkDS('firma_incluir', FirmaCorreo::activa($yo), 'Agregar mi firma al final', 'Se arma sola con tu nombre y tu cargo. La cambias en Mi perfil → «Firma de correo».') ?>
-      <details class="correo-firma__det">
-        <summary><?= UI::iconoDS('ver', 15) ?> Ver mi firma</summary>
-        <div class="correo-firma__prev" style="margin-top:8px;background:#f8fafc;border:1px solid #e3e7ef;border-radius:10px;padding:12px 14px;"><?= $crFirma ?></div>
-      </details>
+      <div class="correo-firma__prev" style="margin-top:8px;background:#f8fafc;border:1px solid #e3e7ef;border-radius:10px;padding:14px 16px;"><?= $crFirma ?></div>
     </div>
     <?php endif; ?>
     <div class="correo-redactar__pie">

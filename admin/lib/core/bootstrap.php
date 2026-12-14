@@ -425,7 +425,7 @@ function iconoAdjunto(string $ext): string
 // una redirección al login que luego devolvería a la persona a la API); igual notas_api.php.
 // nota_ver.php es el enlace para compartir una nota: solo muestra la nota de esa clave.
 $scriptActual = basename($_SERVER['SCRIPT_NAME'] ?? '');
-if (PHP_SAPI !== 'cli' && !defined('MCH_API') && !in_array($scriptActual, ['login.php', 'registro.php', 'actions.php', 'oauth_google.php', 'logo.php', 'video.php', 'nota_ver.php', 'pizarra_api.php', 'notas_api.php'], true)) {
+if (PHP_SAPI !== 'cli' && !defined('MCH_API') && !in_array($scriptActual, ['login.php', 'registro.php', 'actions.php', 'oauth_google.php', 'logo.php', 'firma_logo.php', 'video.php', 'nota_ver.php', 'pizarra_api.php', 'notas_api.php'], true)) {
     Auth::requiereLogin();
 }
 

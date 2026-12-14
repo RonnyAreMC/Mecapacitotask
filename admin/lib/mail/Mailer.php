@@ -279,6 +279,26 @@ class Mailer
     }
 
     /**
+     * Logo institucional (el wordmark «innotech SOLUTIONS») para la firma de los
+     * correos de las personas. Es distinto del logo de marca del panel (un ícono
+     * cuadrado): en una firma queda mejor el wordmark horizontal.
+     */
+    public static function firmaLogoArchivo(): string
+    {
+        $f = __DIR__ . '/../reporteria/logo-color.png';
+        return is_file($f) ? $f : '';
+    }
+
+    /** URL pública del logo de la firma ('' si no se puede construir). Lo sirve firma_logo.php. */
+    public static function firmaLogoUrl(): string
+    {
+        $base = self::baseUrl();
+        $file = self::firmaLogoArchivo();
+        if ($base === '' || $file === '') return '';
+        return $base . '/firma_logo.php?v=' . (@filemtime($file) ?: 1);
+    }
+
+    /**
      * Mezcla un color con blanco. $t=0 es el color puro, $t=1 blanco.
      * Se usa para los tintes claros de fondos y bordes: da un hex sólido de
      * 6 dígitos, que Outlook sí entiende (el hex de 8 con alfa no siempre).

@@ -76,12 +76,21 @@ class FirmaCorreo
         ];
     }
 
+    /** URL pública del logo institucional para la firma ('' si no se puede). */
+    public static function logoUrl(): string
+    {
+        return class_exists('Mailer') ? Mailer::firmaLogoUrl() : '';
+    }
+
     /**
      * El HTML de la firma, con estilos en línea y listo para pegarse al pie del
-     * correo. $email es el de la cuenta con la que se envía (más fiable que el
-     * de la ficha). Cadena vacía si no hay ni nombre ni cargo.
+     * correo. Dos columnas: el logo institucional a la izquierda y los datos de
+     * la persona a la derecha. $email es el de la cuenta con la que se envía (más
+     * fiable que el de la ficha); $logoUrl se resuelve solo si no se pasa (en un
+     * envío por consola sin URL de panel configurada queda sin logo y la empresa
+     * sale como texto). Cadena vacía si no hay ni nombre ni cargo.
      */
-    public static function html(int|array $m, ?string $email = null): string
+    public static function html(int|array $m, ?string $email = null, ?string $logoUrl = null): string
     {
         $m = self::miembro($m);
         $a = self::ajustes($m);
@@ -90,18 +99,31 @@ class FirmaCorreo
         $correo = $a['mostrar_correo'] ? trim((string)($email ?? $m['email'] ?? '')) : '';
         $tel    = $a['mostrar_tel'] ? trim((string)($m['telefono'] ?? '')) : '';
         if ($nombre === '' && $cargo === '') return '';
+        if ($logoUrl === null) $logoUrl = self::logoUrl();
+        $conLogo = $logoUrl !== null && $logoUrl !== '';
 
         $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $F = 'font-family:Arial,Helvetica,sans-serif;';
-        $h  = '<div style="margin-top:20px;' . $F . 'color:#1f2937;">';
-        $h .= '<div style="border-top:2px solid ' . self::AZUL2 . ';width:200px;max-width:100%;margin-bottom:9px;font-size:0;line-height:0;">&#8203;</div>';
-        if ($nombre !== '') $h .= '<div style="font-size:14px;font-weight:bold;color:' . self::AZUL . ';">' . $e($nombre) . '</div>';
-        if ($cargo !== '')  $h .= '<div style="font-size:13px;color:' . self::AZUL2 . ';">' . $e($cargo) . '</div>';
-        $h .= '<div style="font-size:13px;font-weight:bold;color:' . self::AZUL . ';margin-top:6px;">' . $e(self::EMPRESA) . '</div>';
-        if ($correo !== '') $h .= '<div style="font-size:12px;margin-top:2px;"><a href="mailto:' . $e($correo) . '" style="color:' . self::AZUL2 . ';text-decoration:none;">' . $e($correo) . '</a></div>';
-        if ($tel !== '')    $h .= '<div style="font-size:12px;color:' . self::AZUL2 . ';">Tel. ' . $e($tel) . '</div>';
-        $h .= '</div>';
-        return $h;
+
+        // Columna de texto: nombre, cargo, (empresa solo si no hay logo) y contacto.
+        $txt  = '';
+        if ($nombre !== '') $txt .= '<div style="font-size:15px;font-weight:bold;color:' . self::AZUL . ';line-height:1.3;">' . $e($nombre) . '</div>';
+        if ($cargo !== '')  $txt .= '<div style="font-size:13px;color:' . self::AZUL2 . ';line-height:1.3;">' . $e($cargo) . '</div>';
+        if (!$conLogo)      $txt .= '<div style="font-size:13px;font-weight:bold;color:' . self::AZUL . ';margin-top:6px;">' . $e(self::EMPRESA) . '</div>';
+        $cont = '';
+        if ($correo !== '') $cont .= '<div><a href="mailto:' . $e($correo) . '" style="color:' . self::AZUL2 . ';text-decoration:none;">' . $e($correo) . '</a></div>';
+        if ($tel !== '')    $cont .= '<div>Tel. ' . $e($tel) . '</div>';
+        if ($cont !== '')   $txt .= '<div style="font-size:12px;color:#6B7280;margin-top:7px;line-height:1.5;">' . $cont . '</div>';
+
+        $celdas = '';
+        if ($conLogo) {
+            $celdas .= '<td style="vertical-align:middle;padding-right:18px;border-right:2px solid #E3E7EF;">'
+                . '<img src="' . $e($logoUrl) . '" alt="Innotech Solutions" width="160" height="37" style="display:block;width:160px;height:37px;border:0;"></td>';
+            $celdas .= '<td style="' . $F . 'color:#1f2937;vertical-align:middle;padding-left:18px;">' . $txt . '</td>';
+        } else {
+            $celdas .= '<td style="' . $F . 'color:#1f2937;vertical-align:middle;">' . $txt . '</td>';
+        }
+        return '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:22px;' . $F . '"><tr>' . $celdas . '</tr></table>';
     }
 
     /** La firma en texto plano, para quien lee el correo sin formato. */

@@ -441,7 +441,8 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
   <!-- Modal: firma de correo -->
   <dialog id="dlg-pf-firma-correo" class="dlg-meca dlg-wizard pf-dlg" aria-labelledby="pf-dlg-fc-t"
           data-fc data-fc-nombre="<?= e((string)($yo['nombre'] ?? '')) ?>" data-fc-empresa="<?= e(FirmaCorreo::EMPRESA) ?>"
-          data-fc-email="<?= e((string)($yo['email'] ?? '')) ?>" data-fc-tel="<?= e($fcTel) ?>" data-fc-cargodef="<?= e($fcCargoDef) ?>">
+          data-fc-email="<?= e((string)($yo['email'] ?? '')) ?>" data-fc-tel="<?= e($fcTel) ?>" data-fc-cargodef="<?= e($fcCargoDef) ?>"
+          data-fc-logo="<?= e($hayFirmaCorreo ? FirmaCorreo::logoUrl() : '') ?>">
     <input type="hidden" name="firma_guardar" value="1">
     <div class="pf-dlg-cab">
       <span class="pf-dlg-ic"><i class="fa-solid fa-signature"></i></span>
@@ -703,16 +704,21 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
     var c = (cargo.value || '').trim() || d.fcCargodef || '';
     var correo = (verCorreo && verCorreo.checked) ? (d.fcEmail || '') : '';
     var tel = (verTel && verTel.checked) ? (d.fcTel || '') : '';
+    var logo = d.fcLogo || '';
     var F = 'font-family:Arial,Helvetica,sans-serif;';
-    var h = '<div style="' + F + 'color:#1f2937;">';
-    h += '<div style="border-top:2px solid ' + AZUL2 + ';width:200px;max-width:100%;margin-bottom:9px;font-size:0;line-height:0;">​</div>';
-    if (nombre) h += '<div style="font-size:14px;font-weight:bold;color:' + AZUL + ';">' + esc(nombre) + '</div>';
-    if (c) h += '<div style="font-size:13px;color:' + AZUL2 + ';">' + esc(c) + '</div>';
-    h += '<div style="font-size:13px;font-weight:bold;color:' + AZUL + ';margin-top:6px;">' + esc(d.fcEmpresa || '') + '</div>';
-    if (correo) h += '<div style="font-size:12px;margin-top:2px;"><a href="mailto:' + esc(correo) + '" style="color:' + AZUL2 + ';text-decoration:none;">' + esc(correo) + '</a></div>';
-    if (tel) h += '<div style="font-size:12px;color:' + AZUL2 + ';">Tel. ' + esc(tel) + '</div>';
-    h += '</div>';
-    prev.innerHTML = h;
+    var txt = '';
+    if (nombre) txt += '<div style="font-size:15px;font-weight:bold;color:' + AZUL + ';line-height:1.3;">' + esc(nombre) + '</div>';
+    if (c) txt += '<div style="font-size:13px;color:' + AZUL2 + ';line-height:1.3;">' + esc(c) + '</div>';
+    if (!logo) txt += '<div style="font-size:13px;font-weight:bold;color:' + AZUL + ';margin-top:6px;">' + esc(d.fcEmpresa || '') + '</div>';
+    var cont = '';
+    if (correo) cont += '<div><a href="mailto:' + esc(correo) + '" style="color:' + AZUL2 + ';text-decoration:none;">' + esc(correo) + '</a></div>';
+    if (tel) cont += '<div>Tel. ' + esc(tel) + '</div>';
+    if (cont) txt += '<div style="font-size:12px;color:#6B7280;margin-top:7px;line-height:1.5;">' + cont + '</div>';
+    var celdas = logo
+      ? '<td style="vertical-align:middle;padding-right:18px;border-right:2px solid #E3E7EF;"><img src="' + esc(logo) + '" alt="Innotech Solutions" width="160" height="37" style="display:block;width:160px;height:37px;border:0;"></td>'
+        + '<td style="' + F + 'color:#1f2937;vertical-align:middle;padding-left:18px;">' + txt + '</td>'
+      : '<td style="' + F + 'color:#1f2937;vertical-align:middle;">' + txt + '</td>';
+    prev.innerHTML = '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;' + F + '"><tr>' + celdas + '</tr></table>';
     prev.style.opacity = (on && !on.checked) ? '.45' : '1';
   }
   [cargo, on, verCorreo, verTel].forEach(function (el) {
