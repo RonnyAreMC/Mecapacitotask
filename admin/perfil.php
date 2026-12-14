@@ -691,7 +691,7 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
 (function () {
   var dlg = document.querySelector('dialog[data-fc]');
   if (!dlg) return;
-  var AZUL = '#000080', AZUL2 = '#1A4B99';
+  var AZUL = '#000080', AZUL2 = '#1A4B99', VERDE = '#63E396';
   var prev = dlg.querySelector('[data-fc-prev]');
   var cargo = dlg.querySelector('[data-fc-cargo]');
   var on = dlg.querySelector('[name="firma_on"]');
@@ -706,19 +706,16 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
     var tel = (verTel && verTel.checked) ? (d.fcTel || '') : '';
     var logo = d.fcLogo || '';
     var F = 'font-family:Arial,Helvetica,sans-serif;';
-    var txt = '';
-    if (nombre) txt += '<div style="font-size:15px;font-weight:bold;color:' + AZUL + ';line-height:1.3;">' + esc(nombre) + '</div>';
-    if (c) txt += '<div style="font-size:13px;color:' + AZUL2 + ';line-height:1.3;">' + esc(c) + '</div>';
-    if (!logo) txt += '<div style="font-size:13px;font-weight:bold;color:' + AZUL + ';margin-top:6px;">' + esc(d.fcEmpresa || '') + '</div>';
-    var cont = '';
-    if (correo) cont += '<div><a href="mailto:' + esc(correo) + '" style="color:' + AZUL2 + ';text-decoration:none;">' + esc(correo) + '</a></div>';
-    if (tel) cont += '<div>Tel. ' + esc(tel) + '</div>';
-    if (cont) txt += '<div style="font-size:12px;color:#6B7280;margin-top:7px;line-height:1.5;">' + cont + '</div>';
-    var celdas = logo
-      ? '<td style="vertical-align:middle;padding-right:16px;border-right:2px solid #E3E7EF;"><img src="' + esc(logo) + '" alt="Innotech Solutions" width="54" height="54" style="display:block;width:54px;height:54px;border:0;"></td>'
-        + '<td style="' + F + 'color:#1f2937;vertical-align:middle;padding-left:18px;">' + txt + '</td>'
-      : '<td style="' + F + 'color:#1f2937;vertical-align:middle;">' + txt + '</td>';
-    prev.innerHTML = '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;' + F + '"><tr>' + celdas + '</tr></table>';
+    var td = 'style="padding:0;margin:0;' + F + 'line-height:20px;"';
+    var logoImg = logo ? '<img src="' + esc(logo) + '" alt="" width="18" height="18" style="vertical-align:-3px;margin-right:6px;border:0;">' : '';
+    var filas = '';
+    if (nombre) filas += '<tr><td ' + td + '>' + logoImg + '<b style="font-size:15px;color:' + AZUL + ';">' + esc(nombre) + '</b></td></tr>';
+    if (c) filas += '<tr><td ' + td + '><span style="font-size:13px;color:' + AZUL2 + ';">' + esc(c) + '</span></td></tr>';
+    filas += '<tr><td style="padding:5px 0;font-size:0;line-height:0;"><div style="width:230px;max-width:100%;height:2px;background:' + VERDE + ';font-size:0;line-height:0;">​</div></td></tr>';
+    filas += '<tr><td ' + td + '><b style="font-size:13px;color:' + AZUL + ';">' + esc(d.fcEmpresa || '') + '</b></td></tr>';
+    if (correo) filas += '<tr><td ' + td + '><a href="mailto:' + esc(correo) + '" style="font-size:12px;color:' + AZUL2 + ';text-decoration:none;">' + esc(correo) + '</a></td></tr>';
+    if (tel) filas += '<tr><td ' + td + '><span style="font-size:12px;color:' + AZUL2 + ';">Tel. ' + esc(tel) + '</span></td></tr>';
+    prev.innerHTML = '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;' + F + '">' + filas + '</table>';
     prev.style.opacity = (on && !on.checked) ? '.45' : '1';
   }
   [cargo, on, verCorreo, verTel].forEach(function (el) {
