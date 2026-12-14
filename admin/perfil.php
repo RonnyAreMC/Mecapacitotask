@@ -715,7 +715,7 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
     if (tel) cont += '<div>Tel. ' + esc(tel) + '</div>';
     if (cont) txt += '<div style="font-size:12px;color:#6B7280;margin-top:7px;line-height:1.5;">' + cont + '</div>';
     var celdas = logo
-      ? '<td style="vertical-align:middle;padding-right:18px;border-right:2px solid #E3E7EF;"><img src="' + esc(logo) + '" alt="Innotech Solutions" width="160" height="37" style="display:block;width:160px;height:37px;border:0;"></td>'
+      ? '<td style="vertical-align:middle;padding-right:16px;border-right:2px solid #E3E7EF;"><img src="' + esc(logo) + '" alt="Innotech Solutions" width="54" height="54" style="display:block;width:54px;height:54px;border:0;"></td>'
         + '<td style="' + F + 'color:#1f2937;vertical-align:middle;padding-left:18px;">' + txt + '</td>'
       : '<td style="' + F + 'color:#1f2937;vertical-align:middle;">' + txt + '</td>';
     prev.innerHTML = '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;' + F + '"><tr>' + celdas + '</tr></table>';

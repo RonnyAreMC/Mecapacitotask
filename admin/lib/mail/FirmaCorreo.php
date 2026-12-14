@@ -117,8 +117,8 @@ class FirmaCorreo
 
         $celdas = '';
         if ($conLogo) {
-            $celdas .= '<td style="vertical-align:middle;padding-right:18px;border-right:2px solid #E3E7EF;">'
-                . '<img src="' . $e($logoUrl) . '" alt="Innotech Solutions" width="160" height="37" style="display:block;width:160px;height:37px;border:0;"></td>';
+            $celdas .= '<td style="vertical-align:middle;padding-right:16px;border-right:2px solid #E3E7EF;">'
+                . '<img src="' . $e($logoUrl) . '" alt="Innotech Solutions" width="54" height="54" style="display:block;width:54px;height:54px;border:0;"></td>';
             $celdas .= '<td style="' . $F . 'color:#1f2937;vertical-align:middle;padding-left:18px;">' . $txt . '</td>';
         } else {
             $celdas .= '<td style="' . $F . 'color:#1f2937;vertical-align:middle;">' . $txt . '</td>';

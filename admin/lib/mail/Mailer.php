@@ -279,14 +279,14 @@ class Mailer
     }
 
     /**
-     * Logo institucional (el wordmark «innotech SOLUTIONS») para la firma de los
-     * correos de las personas. Es distinto del logo de marca del panel (un ícono
-     * cuadrado): en una firma queda mejor el wordmark horizontal.
+     * Isotipo institucional (la marca sola, sin el texto) para la firma de los
+     * correos de las personas. Es el mismo símbolo cuadrado de la marca.
      */
     public static function firmaLogoArchivo(): string
     {
-        $f = __DIR__ . '/../reporteria/logo-color.png';
-        return is_file($f) ? $f : '';
+        $f = __DIR__ . '/../../../assets/innotech-hub-icon-email.png';
+        if (is_file($f)) return $f;
+        return self::logoArchivo();   // respaldo: el logo de marca del panel
     }
 
     /** URL pública del logo de la firma ('' si no se puede construir). Lo sirve firma_logo.php. */
