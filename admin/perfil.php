@@ -11,6 +11,7 @@
  */
 require_once __DIR__ . '/lib/core/bootstrap.php';
 if (is_file(__DIR__ . '/lib/firmas/firmas_ui.php')) require_once __DIR__ . '/lib/firmas/firmas_ui.php';   // «Mi firma»
+if (is_file(__DIR__ . '/lib/mail/FirmaCorreo.php')) require_once __DIR__ . '/lib/mail/FirmaCorreo.php';   // «Firma de correo»
 
 $yo = Auth::usuario();
 if (!$yo) {
@@ -30,6 +31,13 @@ $misTareas = array_filter((new TareaRepo())->todas(), fn($t) => TareaRepo::tiene
 $abiertas  = count(array_filter($misTareas, fn($t) => !in_array($t['estado'] ?? '', $finales, true)));
 $misProyectos = [];
 foreach ($misTareas as $t) { $misProyectos[(int)$t['proyecto_id']] = true; }
+
+// Firma de correo: lo que se agrega solo al pie de los correos que escribe.
+$hayFirmaCorreo = class_exists('FirmaCorreo');
+$fcAjustes = $hayFirmaCorreo ? FirmaCorreo::ajustes($yo) : ['on' => true, 'cargo' => '', 'mostrar_tel' => false, 'mostrar_correo' => true];
+$fcCargoDef = $hayFirmaCorreo ? FirmaCorreo::cargoDe($yo) : (string)($yo['rol'] ?? '');
+$fcPrev = $hayFirmaCorreo ? FirmaCorreo::html($yo, (string)($yo['email'] ?? '')) : '';
+$fcTel = preg_replace('/\D/', '', (string)($yo['telefono'] ?? ''));
 
 UI::inicio('Mi perfil', 'perfil');
 ?>
@@ -302,6 +310,27 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
       <p class="pf-nota"><i class="fa-solid fa-circle-info"></i> Solo tú las usas, al pulsar «Firmar» en un documento. La electrónica (.p12) queda cifrada hasta que cierras sesión y su contraseña no se guarda.</p>
     </section>
     <?php endif; ?>
+
+    <?php if ($hayFirmaCorreo): ?>
+    <!-- Firma de correo: el bloque que el panel pone solo al pie de los correos. Se edita en su modal. -->
+    <section class="card-base pf-card" id="mi-firma-correo">
+      <div class="pf-card-cab">
+        <h2 class="pf-card-tit"><i class="fa-solid fa-signature"></i> Firma de correo</h2>
+        <button type="button" class="pf-lapiz pf-editar" data-abrir-dlg="dlg-pf-firma-correo" title="Editar mi firma de correo" aria-label="Editar mi firma de correo"><i class="fa-solid fa-pen"></i></button>
+      </div>
+      <div class="pf-fila">
+        <div class="pf-ic"><i class="fa-solid fa-envelope-open-text"></i></div>
+        <div class="pf-cuerpo"><span class="pf-label">Se agrega sola</span>
+          <span class="pf-valor"><?= $fcAjustes['on'] ? 'Sí, al final de cada correo que escribes' : '<i class="pf-vacio">No (la agregas tú cuando quieras)</i>' ?></span></div>
+      </div>
+      <div class="pf-fila">
+        <div class="pf-ic"><i class="fa-solid fa-eye"></i></div>
+        <div class="pf-cuerpo"><span class="pf-label">Vista previa</span>
+          <span class="pf-firma-correo-prev" style="display:block;margin-top:4px;background:#f8fafc;border:1px solid #e3e7ef;border-radius:10px;padding:12px 14px;max-width:360px;"><?= $fcPrev ?></span></div>
+      </div>
+      <p class="pf-nota"><i class="fa-solid fa-circle-info"></i> Tu cargo sale del que firmas en documentos; si lo cambias aquí, manda el que escribas. Al redactar un correo puedes quitarla para ese envío.</p>
+    </section>
+    <?php endif; ?>
   </div>
 
   <!-- Modal: datos generales (nombre y rol) -->
@@ -407,6 +436,34 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
       <button type="submit" class="btn-primary btn-meca btn-agregar"><i class="fa-solid fa-check"></i> Guardar</button>
     </div>
   </dialog>
+
+  <?php if ($hayFirmaCorreo): ?>
+  <!-- Modal: firma de correo -->
+  <dialog id="dlg-pf-firma-correo" class="dlg-meca dlg-wizard pf-dlg" aria-labelledby="pf-dlg-fc-t"
+          data-fc data-fc-nombre="<?= e((string)($yo['nombre'] ?? '')) ?>" data-fc-empresa="<?= e(FirmaCorreo::EMPRESA) ?>"
+          data-fc-email="<?= e((string)($yo['email'] ?? '')) ?>" data-fc-tel="<?= e($fcTel) ?>" data-fc-cargodef="<?= e($fcCargoDef) ?>">
+    <input type="hidden" name="firma_guardar" value="1">
+    <div class="pf-dlg-cab">
+      <span class="pf-dlg-ic"><i class="fa-solid fa-signature"></i></span>
+      <div><h3 id="pf-dlg-fc-t">Firma de correo</h3><p>Lo que el panel pone al pie de los correos que escribes</p></div>
+      <button type="button" class="dlg-close" data-cerrar-dlg aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="pf-dlg-cuerpo">
+      <?= UI::checkDS('firma_on', $fcAjustes['on'], 'Agregarla sola a cada correo', 'Si la apagas, igual puedes ponerla a mano al redactar.', 'pf-fc-check') ?>
+      <label class="campo"><span>Cargo</span>
+        <input class="input-meca" name="firma_cargo" maxlength="120" value="<?= e($fcAjustes['cargo']) ?>" placeholder="<?= e($fcCargoDef !== '' ? $fcCargoDef : 'Tu cargo') ?>" data-fc-cargo>
+        <small class="pf-sub">Si lo dejas vacío, sale «<?= e($fcCargoDef !== '' ? $fcCargoDef : 'tu rol') ?>».</small></label>
+      <?= UI::checkDS('firma_mostrar_correo', $fcAjustes['mostrar_correo'], 'Mostrar mi correo', '', 'pf-fc-check') ?>
+      <?= UI::checkDS('firma_mostrar_tel', $fcAjustes['mostrar_tel'], 'Mostrar mi teléfono', $fcTel === '' ? 'Primero pon tu teléfono en «Cuenta».' : '', 'pf-fc-check') ?>
+      <div class="campo"><span>Vista previa</span>
+        <div class="pf-fc-prev" data-fc-prev style="background:#f8fafc;border:1px solid #e3e7ef;border-radius:10px;padding:14px 16px;min-height:72px;"><?= $fcPrev ?></div></div>
+    </div>
+    <div class="pf-dlg-pie">
+      <button type="button" class="btn-outline btn-meca btn-neutro" data-cerrar-dlg>Cancelar</button>
+      <button type="submit" class="btn-primary btn-meca btn-agregar"><i class="fa-solid fa-check"></i> Guardar</button>
+    </div>
+  </dialog>
+  <?php endif; ?>
 
   <!-- Barra de guardar: para la contraseña y la foto cambiada desde arriba -->
   <div class="pf-guardar" id="pf-guardar" hidden>
@@ -626,4 +683,45 @@ $sinDefinir = '<i class="pf-vacio">Sin definir</i>';
 </script>
 
 <?php if (class_exists('FirmasUI')): ?><script src="<?= asset('assets/firmas.js') ?>" defer></script><?php endif; ?>
+<?php if ($hayFirmaCorreo): ?>
+<script>
+/* Vista previa en vivo de la firma de correo: arma el mismo HTML que FirmaCorreo::html()
+   mientras se editan los campos del modal, para verla antes de guardar. */
+(function () {
+  var dlg = document.querySelector('dialog[data-fc]');
+  if (!dlg) return;
+  var AZUL = '#000080', AZUL2 = '#1A4B99';
+  var prev = dlg.querySelector('[data-fc-prev]');
+  var cargo = dlg.querySelector('[data-fc-cargo]');
+  var on = dlg.querySelector('[name="firma_on"]');
+  var verCorreo = dlg.querySelector('[name="firma_mostrar_correo"]');
+  var verTel = dlg.querySelector('[name="firma_mostrar_tel"]');
+  var d = dlg.dataset;
+  var esc = function (s) { return (s || '').replace(/[&<>"]/g, function (m) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]; }); };
+  function pintar() {
+    var nombre = d.fcNombre || '';
+    var c = (cargo.value || '').trim() || d.fcCargodef || '';
+    var correo = (verCorreo && verCorreo.checked) ? (d.fcEmail || '') : '';
+    var tel = (verTel && verTel.checked) ? (d.fcTel || '') : '';
+    var F = 'font-family:Arial,Helvetica,sans-serif;';
+    var h = '<div style="' + F + 'color:#1f2937;">';
+    h += '<div style="border-top:2px solid ' + AZUL2 + ';width:200px;max-width:100%;margin-bottom:9px;font-size:0;line-height:0;">​</div>';
+    if (nombre) h += '<div style="font-size:14px;font-weight:bold;color:' + AZUL + ';">' + esc(nombre) + '</div>';
+    if (c) h += '<div style="font-size:13px;color:' + AZUL2 + ';">' + esc(c) + '</div>';
+    h += '<div style="font-size:13px;font-weight:bold;color:' + AZUL + ';margin-top:6px;">' + esc(d.fcEmpresa || '') + '</div>';
+    if (correo) h += '<div style="font-size:12px;margin-top:2px;"><a href="mailto:' + esc(correo) + '" style="color:' + AZUL2 + ';text-decoration:none;">' + esc(correo) + '</a></div>';
+    if (tel) h += '<div style="font-size:12px;color:' + AZUL2 + ';">Tel. ' + esc(tel) + '</div>';
+    h += '</div>';
+    prev.innerHTML = h;
+    prev.style.opacity = (on && !on.checked) ? '.45' : '1';
+  }
+  [cargo, on, verCorreo, verTel].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('input', pintar);
+    el.addEventListener('change', pintar);
+  });
+  pintar();
+})();
+</script>
+<?php endif; ?>
 <?php UI::fin(); ?>

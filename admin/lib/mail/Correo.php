@@ -22,6 +22,10 @@
  * panel sigue igual y solo no aparece el correo.
  */
 
+// La firma de cada persona (se agrega al pie al enviar). Aparte para que viva
+// junto al correo y esté donde se arme el cuerpo.
+if (is_file(__DIR__ . '/FirmaCorreo.php')) require_once __DIR__ . '/FirmaCorreo.php';
+
 /** Error del correo. tipo: 'auth' (usuario o clave), 'red' (servidor), 'uso' (dato inválido). */
 class CorreoError extends RuntimeException
 {
@@ -1840,6 +1844,19 @@ final class Correo
             }, $rico);
             $plano = (string)preg_replace('~</t[dh]>~i', ' | ', $plano);
             $texto = CorreoHtml::aTexto($plano);
+        }
+        // La firma de la persona, al pie. Se pega al cuerpo YA armado (no al
+        // editor, que pasa por HtmlRico): llega con sus estilos en línea. El
+        // formulario manda 'firma'; sin ese dato, se usa lo que tenga en su perfil.
+        $ponerFirma = array_key_exists('firma', $d)
+            ? !empty($d['firma'])
+            : (class_exists('FirmaCorreo') && FirmaCorreo::activa($mid));
+        if ($ponerFirma && class_exists('FirmaCorreo')) {
+            $firmaHtml = FirmaCorreo::html($mid, (string)$c['email']);
+            if ($firmaHtml !== '') {
+                $html .= $firmaHtml;
+                $texto = rtrim($texto) . FirmaCorreo::texto($mid, (string)$c['email']);
+            }
         }
         $crudo = CorreoMime::armar([
             'de_nombre' => $nombre, 'de_email' => (string)$c['email'],

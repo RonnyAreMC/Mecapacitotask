@@ -1550,6 +1550,7 @@ switch ($accion) {
             $envC = Correo::enviar($midC, trim((string)$yoC['nombre']), [
                 'para' => $_POST['para'] ?? '', 'cc' => $_POST['cc'] ?? '', 'cco' => $_POST['cco'] ?? '',
                 'asunto' => $_POST['asunto'] ?? '', 'texto' => $_POST['texto'] ?? '', 'html' => (string)($_POST['html'] ?? ''),
+                'firma' => !empty($_POST['firma_incluir']),
                 'en_respuesta_a' => $_POST['en_respuesta_a'] ?? '', 'referencias' => $_POST['referencias'] ?? '',
                 'adjuntos' => $adjC,
                 // Opciones de envío (como en Roundcube): prioridad, confirmación de lectura, aviso de entrega y dónde guardar la copia
@@ -2780,6 +2781,11 @@ switch ($accion) {
             $telNuevo = telefonoEntrada($_POST['telefono']);
             exigirTelefonoValido($_POST['telefono'], $volver);
             $cambios['telefono'] = $telNuevo;
+        }
+
+        // Firma de correo: se prende/apaga y se elige qué muestra en Mi perfil.
+        if (class_exists('FirmaCorreo') && isset($_POST['firma_guardar'])) {
+            $cambios['firma_correo'] = FirmaCorreo::entrada($_POST);
         }
 
         // A dónde le llegan los avisos: se sigue entrando con el correo de la

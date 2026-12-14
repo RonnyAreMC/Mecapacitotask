@@ -908,6 +908,15 @@ function correoRedactar(array $yo, array $cuenta, array $carpeta, ?array $base, 
       <div class="mc-field__foot"><span class="mc-field__hint">Van también los adjuntos del correo original.</span></div>
       <?php endif; ?>
     </div>
+    <?php $crFirma = class_exists('FirmaCorreo') ? FirmaCorreo::html($yo, $yoMail) : ''; if ($crFirma !== ''): ?>
+    <div class="mc-field correo-firma">
+      <?= UI::checkDS('firma_incluir', FirmaCorreo::activa($yo), 'Agregar mi firma al final', 'Se arma sola con tu nombre y tu cargo. La cambias en Mi perfil → «Firma de correo».') ?>
+      <details class="correo-firma__det">
+        <summary><?= UI::iconoDS('ver', 15) ?> Ver mi firma</summary>
+        <div class="correo-firma__prev" style="margin-top:8px;background:#f8fafc;border:1px solid #e3e7ef;border-radius:10px;padding:12px 14px;"><?= $crFirma ?></div>
+      </details>
+    </div>
+    <?php endif; ?>
     <div class="correo-redactar__pie">
       <button class="mc-btn mc-btn--success mc-btn--md" data-enviar><?= UI::iconoDS('enviar', 18) ?><span class="mc-btn__label">Enviar</span></button>
     </div>
