@@ -290,15 +290,22 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
       <?php endif; ?>
     </section>
 
-    <?php if ($adjuntos): ?>
+    <?php if ($adjuntos || $puedeEscribir): ?>
     <section class="rq-card">
-      <h2 class="rq-card__tit">Documentos</h2>
+      <h2 class="rq-card__tit">Documentos<?= $adjuntos ? ' <span class="tabla-count">' . count($adjuntos) . '</span>' : '' ?></h2>
+      <?php if ($adjuntos): ?>
       <div class="dt-adjuntos rq-docs">
         <?php foreach ($adjuntos as $a): $ext = strtolower((string)($a['ext'] ?? pathinfo((string)($a['nombre'] ?? ''), PATHINFO_EXTENSION))); ?>
         <a class="adj-chip" href="<?= e((string)($a['ruta'] ?? '')) ?>" target="_blank" rel="noopener" title="Abrir <?= e((string)($a['nombre'] ?? '')) ?>">
           <i class="fa-solid <?= $icoAdj($ext) ?>"></i><span><?= e((string)($a['nombre'] ?? 'Documento')) ?></span></a>
         <?php endforeach; ?>
       </div>
+      <?php elseif ($puedeEscribir): ?>
+      <p class="rq-vacio">Todavía no hay documentos. Agrega los que falten; se puede incluso después de terminado.</p>
+      <?php endif; ?>
+      <?php if ($puedeEscribir): ?>
+      <button type="button" class="mc-btn mc-btn--ghost mc-btn--sm rq-docs__add" style="margin-top:12px" onclick="document.getElementById('dlg-rq-adjuntar').showModal()"><?= UI::iconoDS('mas', 16) ?><span class="mc-btn__label">Agregar documentos</span></button>
+      <?php endif; ?>
     </section>
     <?php endif; ?>
 
@@ -430,6 +437,34 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
     <footer class="ds-modal__foot">
       <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
       <button class="mc-btn mc-btn--primary mc-btn--md"><?= UI::iconoDS('check', 18) ?><span class="mc-btn__label">Sumar</span></button>
+    </footer>
+  </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($puedeEscribir): /* agregar documentos en cualquier estado, también cerrado */ ?>
+<dialog class="ds-modal" id="dlg-rq-adjuntar" aria-labelledby="dlg-rq-adj-t">
+  <form method="post" action="actions.php" class="ds" enctype="multipart/form-data">
+    <input type="hidden" name="accion" value="req_adjuntar">
+    <input type="hidden" name="id" value="<?= $id ?>">
+    <input type="hidden" name="volver" value="<?= e($aqui) ?>">
+    <header class="ds-modal__head">
+      <span class="mc-tile mc-tile--sm mc-tile--azul"><?= UI::iconoDS('documento', 18) ?></span>
+      <div><h2 class="ds-modal__title" id="dlg-rq-adj-t">Agregar documentos</h2>
+        <p class="ds-modal__sub">Se suman a los documentos del requerimiento<?= $cerrado ? ', aunque ya esté terminado' : '' ?>. No cambia el estado.</p></div>
+      <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
+    </header>
+    <div class="ds-modal__body">
+      <div class="campo"><span>Documentos <small>(capturas, PDF, Word, Excel… · también puedes pegar una captura con Ctrl+V)</small></span>
+        <?= UI::archivo([
+              'name' => 'adjuntos[]', 'multiple' => true, 'maxMB' => 10, 'pegar' => true,
+              'accept' => 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv',
+              'ayuda'  => 'máx 10 MB cada uno',
+            ]) ?></div>
+    </div>
+    <footer class="ds-modal__foot">
+      <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
+      <button class="mc-btn mc-btn--primary mc-btn--md"><?= UI::iconoDS('mas', 18) ?><span class="mc-btn__label">Agregar</span></button>
     </footer>
   </form>
 </dialog>

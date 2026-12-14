@@ -3098,6 +3098,34 @@ switch ($accion) {
             . ($adjTerm ? ' con ' . count($adjTerm) . ' adjunto' . (count($adjTerm) === 1 ? '' : 's') : '') . '.' . $avisoTerm, 'success');
         redirigir(volverAqui('bandeja.php'), $msgTerm, $tipoTerm);
 
+    case 'req_adjuntar':
+        // Sumar documentos a un requerimiento en CUALQUIER momento, también
+        // después de terminado (Kevin, 14-12: «me faltaron archivos y no podía
+        // adjuntar tras marcarlo terminado»). Lo hace quien lo gestiona o lo tiene
+        // asignado; el supervisor solo mira. No cambia el estado ni avisa a nadie.
+        $reqRepo = new RequerimientoRepo();
+        $req = $reqRepo->buscar((int)($_POST['id'] ?? 0));
+        $volverAdj = volverAqui('requerimientos.php');
+        if (!$req) {
+            redirigir($volverAdj, 'Ese requerimiento ya no existe.', 'error');
+        }
+        $yoAdj = (int)(Auth::usuario()['id'] ?? 0);
+        if (Auth::esSupervisor() || (!esAdmin() && !RequerimientoRepo::tieneAsignado($req, $yoAdj))) {
+            redirigir($volverAdj, 'Solo quien gestiona el requerimiento o lo tiene asignado puede agregar documentos.', 'error');
+        }
+        $rechAdj = [];
+        $nuevosAdj = array_map(fn($a) => $a + ['subido' => date('Y-m-d H:i'), 'por' => $yoAdj], guardarAdjuntos('adjuntos', 'req_doc_', $rechAdj));
+        if (!$nuevosAdj) {
+            [$msgNA] = avisoAdjuntos($rechAdj, 'No se agregó ningún documento: elige al menos un archivo.', 'error');
+            redirigir($volverAdj, $msgNA, 'error');
+        }
+        $reqRepo->actualizar((int)$req['id'], [
+            'adjuntos' => array_merge(array_values((array)($req['adjuntos'] ?? [])), $nuevosAdj),
+        ]);
+        $reqRepo->anotar((int)$req['id'], $yoAdj, 'Agregó ' . count($nuevosAdj) . ' documento' . (count($nuevosAdj) === 1 ? '' : 's') . '.');
+        [$msgAdj, $tipoAdj] = avisoAdjuntos($rechAdj, 'Se ' . (count($nuevosAdj) === 1 ? 'agregó 1 documento' : 'agregaron ' . count($nuevosAdj) . ' documentos') . ' a «' . ($req['titulo'] ?? '') . '».', 'success');
+        redirigir($volverAdj, $msgAdj, $tipoAdj);
+
     case 'req_observar':
         // Dejar dicho algo sobre un requerimiento —"estimado, ¿qué pasó con
         // esto?"— y que le llegue por correo a la otra parte. Nace de los
