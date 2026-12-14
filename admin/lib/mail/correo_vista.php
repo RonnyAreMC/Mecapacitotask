@@ -505,6 +505,27 @@ function correoLeer(?array $m, array $carpeta, array $carpetas, array $hilo = []
     $enPapelera = $carpeta['tipo'] === 'trash';
     $esCopia = !empty($m['copia']);   // ya no está en el servidor: es lo que guardó el panel
     $c = $carpeta['nombre'];
+    // Grupos de correo (devs@…): un correo a la dirección del grupo le llega a
+    // todos sus integrantes. Se muestran con su nombre y, al tocarlos, se ve a
+    // quiénes les llegó. Los integrantes se guardan como correos.
+    $gruposCorreo = [];
+    foreach ((new JsonStore('correo_grupos'))->all() as $g) {
+        $dir = strtolower(trim((string)($g['direccion'] ?? '')));
+        if ($dir === '') continue;
+        $gruposCorreo[$dir] = [
+            'nombre'      => trim((string)($g['nombre'] ?? '')) ?: $dir,
+            'integrantes' => array_values(array_filter(array_map(fn($e) => strtolower(trim((string)$e)), (array)($g['integrantes'] ?? [])), fn($e) => $e !== '')),
+        ];
+    }
+    // Correo → ficha de la gente del panel, para nombrar a los integrantes del grupo.
+    $dirPanel = [];
+    if ($gruposCorreo) {
+        foreach ((new MiembroRepo())->todos() as $mm) {
+            $em = strtolower(trim((string)($mm['email'] ?? '')));
+            if ($em !== '') $dirPanel[$em] = $mm;
+        }
+    }
+    $grupoModales = [];   // los <dialog> con los integrantes, que se sueltan debajo de la cabecera
     ?>
   <div class="correo-barra correo-barra--msg">
     <a class="mc-btn mc-btn--ghost mc-btn--sm" href="<?= e($volver) ?>"><?= UI::iconoDS('chevron-izq', 16) ?><span class="mc-btn__label"><?= e($carpeta['etiqueta']) ?></span></a>
@@ -541,10 +562,40 @@ function correoLeer(?array $m, array $carpeta, array $carpetas, array $hilo = []
           // Si no estás en ninguno de los dos, te llegó con copia oculta o por una lista.
           $yoMailL = strtolower((string)((Correo::cuenta((int)(Auth::usuario()['id'] ?? 0)) ?? [])['email'] ?? ''));
           $esYo = fn(array $d) => $yoMailL !== '' && strtolower((string)$d['email']) === $yoMailL;
-          // Cada uno con su bolita de color e iniciales (el mismo color que tendría como remitente)
-          $fichas = fn(array $l) => implode('', array_map(fn($d) => '<span class="correo-dest' . ($esYo($d) ? ' correo-dest--yo' : '') . '" data-ds-tip="' . e((string)$d['email']) . '">'
-              . '<span class="correo-dest__ini" style="background:' . e(correoColor((string)$d['email'])) . '" aria-hidden="true">' . e(correoIniciales($d)) . '</span>'
-              . '<span class="correo-dest__nom">' . e($esYo($d) ? 'Tú' : correoQuien($d)) . '</span></span>', array_slice($l, 0, 60)))
+          // Cada destinatario con su bolita de color e iniciales. Si la dirección es
+          // la de un grupo, sale con su nombre y, al tocarlo, un modal con quiénes lo reciben.
+          $fichaUna = function (array $d) use ($esYo, $gruposCorreo, $dirPanel, &$grupoModales): string {
+              $email = strtolower((string)$d['email']);
+              $grp = $gruposCorreo[$email] ?? null;
+              if ($grp) {
+                  $gid = 'dlg-grp-' . substr(md5($email), 0, 8);
+                  if (!isset($grupoModales[$gid])) {
+                      $filas = '';
+                      foreach ($grp['integrantes'] as $em) {
+                          $per = $dirPanel[$em] ?? null;
+                          $nom = $per ? trim((string)$per['nombre']) : $em;
+                          $ini = $per ? MiembroRepo::iniciales($per) : correoIniciales(['nombre' => '', 'email' => $em]);
+                          $col = $per ? Catalogo::colorDe($per['color'] ?? 0) : correoColor($em);
+                          $filas .= '<li class="correo-grp-item"><span class="correo-dest__ini" style="background:' . e($col) . '" aria-hidden="true">' . e($ini) . '</span>'
+                              . '<span class="correo-grp-item__txt"><b>' . e($nom) . '</b>' . ($per && $em !== '' ? '<span>' . e($em) . '</span>' : '') . '</span></li>';
+                      }
+                      if ($filas === '') $filas = '<li class="correo-grp-vacio">No hay integrantes guardados en el panel para este grupo.</li>';
+                      $n = count($grp['integrantes']);
+                      $grupoModales[$gid] = '<dialog id="' . $gid . '" class="dlg-meca correo-grp-dlg">'
+                          . '<div class="correo-grp-cab"><div class="correo-grp-cab__t"><h3>' . e($grp['nombre']) . '</h3>'
+                          . '<p>' . e($email) . ' · ' . ($n === 1 ? '1 persona' : $n . ' personas') . '</p></div>'
+                          . '<button type="button" class="dlg-close" onclick="this.closest(\'dialog\').close()" aria-label="Cerrar">' . UI::iconoDS('cerrar', 18) . '</button></div>'
+                          . '<ul class="correo-grp-lista">' . $filas . '</ul></dialog>';
+                  }
+                  return '<button type="button" class="correo-dest correo-dest--grupo" data-grp-abrir="' . $gid . '" data-ds-tip="Ver a quiénes les llega ' . e($grp['nombre']) . '">'
+                      . '<span class="correo-dest__ini correo-dest__ini--grupo" aria-hidden="true">' . UI::iconoDS('usuarios', 14) . '</span>'
+                      . '<span class="correo-dest__nom">' . e($grp['nombre']) . '</span></button>';
+              }
+              return '<span class="correo-dest' . ($esYo($d) ? ' correo-dest--yo' : '') . '" data-ds-tip="' . e((string)$d['email']) . '">'
+                  . '<span class="correo-dest__ini" style="background:' . e(correoColor((string)$d['email'])) . '" aria-hidden="true">' . e(correoIniciales($d)) . '</span>'
+                  . '<span class="correo-dest__nom">' . e($esYo($d) ? 'Tú' : correoQuien($d)) . '</span></span>';
+          };
+          $fichas = fn(array $l) => implode('', array_map($fichaUna, array_slice($l, 0, 60)))
               . (count($l) > 60 ? '<span class="correo-dest-mas">y ' . (count($l) - 60) . ' más</span>' : '');
           $yoEnPara = (bool)array_filter($m['para'], $esYo);
           $yoEnCc = (bool)array_filter($m['cc'], $esYo);
@@ -561,6 +612,20 @@ function correoLeer(?array $m, array $carpeta, array $carpetas, array $hilo = []
       <time class="correo-msg__fecha"><?= e(Correo::fechaLarga($m['fecha'])) ?></time>
     </div>
   </header>
+  <?php if ($grupoModales): ?>
+  <?= implode('', $grupoModales) ?>
+  <script>
+  /* Abre el modal de un grupo (quiénes reciben devs@…) al tocar su ficha. */
+  (function () {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-grp-abrir]');
+      if (!b) return;
+      var d = document.getElementById(b.getAttribute('data-grp-abrir'));
+      if (d && typeof d.showModal === 'function') { e.preventDefault(); d.showModal(); }
+    });
+  })();
+  </script>
+  <?php endif; ?>
   <?php if (count($hilo) > 1) correoHilo($hilo); ?>
   <?php if ($esCopia): ?>
   <div class="correo-pad correo-pad--fino">
