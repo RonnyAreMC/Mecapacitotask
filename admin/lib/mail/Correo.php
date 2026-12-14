@@ -819,14 +819,46 @@ final class CorreoMime
             . quoted_printable_encode((string)$m['html']) . "\r\n"
             . '--' . $b1 . "--\r\n";
 
-        if (empty($m['adjuntos'])) {
-            $h[] = 'Content-Type: multipart/alternative; boundary="' . $b1 . '"';
-            return implode("\r\n", $h) . "\r\n\r\n" . $alternativa;
+        // Imágenes incrustadas en el cuerpo (el logo de la firma): van con
+        // Content-ID y «inline», dentro de un multipart/related, para que se vean
+        // siempre (sin pedir «mostrar imágenes») y no salgan como adjuntos sueltos.
+        $inlines = $otros = [];
+        foreach ((array)($m['adjuntos'] ?? []) as $a) {
+            if (!empty($a['inline']) && trim((string)($a['cid'] ?? '')) !== '' && str_starts_with((string)($a['tipo'] ?? ''), 'image/')) $inlines[] = $a;
+            else $otros[] = $a;
+        }
+
+        // El núcleo del mensaje: la alternativa (texto + HTML), envuelta en
+        // multipart/related si trae imágenes incrustadas.
+        if ($inlines) {
+            $b3 = '=_rel_' . bin2hex(random_bytes(8));
+            $nucleoHeader = 'Content-Type: multipart/related; boundary="' . $b3 . '"';
+            $nucleoBody = '--' . $b3 . "\r\nContent-Type: multipart/alternative; boundary=\"" . $b1 . "\"\r\n\r\n" . $alternativa;
+            foreach ($inlines as $a) {
+                $cid    = trim((string)$a['cid'], " <>");
+                $tipoI  = preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~i', (string)$a['tipo']) ? $a['tipo'] : 'image/png';
+                $nomI   = preg_replace('/[^\x20-\x7e]|"/', '_', self::nombreArchivo((string)($a['nombre'] ?? 'imagen')));
+                $nucleoBody .= '--' . $b3 . "\r\n"
+                    . 'Content-Type: ' . $tipoI . '; name="' . $nomI . "\"\r\n"
+                    . "Content-Transfer-Encoding: base64\r\n"
+                    . 'Content-ID: <' . $cid . ">\r\n"
+                    . 'Content-Disposition: inline; filename="' . $nomI . "\"\r\n\r\n"
+                    . chunk_split(base64_encode((string)$a['datos']), 76, "\r\n");
+            }
+            $nucleoBody .= '--' . $b3 . "--\r\n";
+        } else {
+            $nucleoHeader = 'Content-Type: multipart/alternative; boundary="' . $b1 . '"';
+            $nucleoBody = $alternativa;
+        }
+
+        if (empty($otros)) {
+            $h[] = $nucleoHeader;
+            return implode("\r\n", $h) . "\r\n\r\n" . $nucleoBody;
         }
         $b2 = '=_mix_' . bin2hex(random_bytes(8));
         $h[] = 'Content-Type: multipart/mixed; boundary="' . $b2 . '"';
-        $cuerpo = '--' . $b2 . "\r\nContent-Type: multipart/alternative; boundary=\"" . $b1 . "\"\r\n\r\n" . $alternativa;
-        foreach ($m['adjuntos'] as $a) {
+        $cuerpo = '--' . $b2 . "\r\n" . $nucleoHeader . "\r\n\r\n" . $nucleoBody;
+        foreach ($otros as $a) {
             $nombre = self::nombreArchivo((string)$a['nombre']);
             $ascii  = preg_replace('/[^\x20-\x7e]|"/', '_', $nombre);
             $tipo   = preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~i', (string)$a['tipo']) ? $a['tipo'] : 'application/octet-stream';
@@ -1852,10 +1884,20 @@ final class Correo
             ? !empty($d['firma'])
             : (class_exists('FirmaCorreo') && FirmaCorreo::activa($mid));
         if ($ponerFirma && class_exists('FirmaCorreo')) {
-            $firmaHtml = FirmaCorreo::html($mid, (string)$c['email']);
+            // El isotipo va INCRUSTADO (cid), no enlazado: así se ve siempre, sin
+            // que el cliente pida «mostrar imágenes». Si no hay archivo, la firma
+            // cae a la empresa como texto.
+            $logoFile = class_exists('Mailer') ? Mailer::firmaLogoArchivo() : '';
+            $cidLogo = ($logoFile !== '' && is_file($logoFile)) ? 'firmalogo' . substr(md5($logoFile), 0, 10) . '@innotech' : '';
+            $firmaHtml = FirmaCorreo::html($mid, (string)$c['email'], $cidLogo !== '' ? 'cid:' . $cidLogo : '');
             if ($firmaHtml !== '') {
                 $html .= $firmaHtml;
                 $texto = rtrim($texto) . FirmaCorreo::texto($mid, (string)$c['email']);
+                if ($cidLogo !== '') {
+                    $d['adjuntos'] = (array)($d['adjuntos'] ?? []);
+                    $d['adjuntos'][] = ['nombre' => 'innotech.png', 'tipo' => 'image/png',
+                        'datos' => (string)@file_get_contents($logoFile), 'inline' => true, 'cid' => $cidLogo];
+                }
             }
         }
         $crudo = CorreoMime::armar([
