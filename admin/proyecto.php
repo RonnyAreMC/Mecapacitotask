@@ -1385,6 +1385,8 @@ if ($conSprints) {
       <h2 class="font-display"><i class="fa-solid fa-diagram-project text-secondary"></i> Flujo de dependencias</h2>
       <?php if (!$hayDependencias): ?>
       <span class="ajuste-ayuda">Asigna "Depende de" al crear o editar una tarea para encadenarlas aquí.</span>
+      <?php else: ?>
+      <span class="ajuste-ayuda">Clic en una tarjeta: enfoca su cadena de dependencias · doble clic: ver el detalle.</span>
       <?php endif; ?>
       <?= $radVistas ?>
     </div>

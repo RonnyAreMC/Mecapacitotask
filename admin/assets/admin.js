@@ -1842,6 +1842,7 @@ function dibujarFlujo() {
   // Alinear cada nodo a la altura de su PRIMERA dependencia (flechas casi rectas)
   wrap.querySelectorAll('.flujo-nodo').forEach((n) => { n.style.marginTop = ''; });
   wrap.querySelectorAll('.flujo-nodo').forEach((nodo) => {
+    if (nodo.classList.contains('is-oculto')) return;
     const deps = depsDe(nodo);
     if (!deps.length) return;
     const origen = document.getElementById('fn-' + deps[0]);
@@ -1857,11 +1858,12 @@ function dibujarFlujo() {
   let trazos = '<defs><marker id="flecha" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">' +
                '<path d="M 0.5 1 L 8.5 5 L 0.5 9 Q 3 5 0.5 1 z" fill="' + color + '"/></marker></defs>';
   wrap.querySelectorAll('.flujo-nodo').forEach((nodo) => {
+    if (nodo.classList.contains('is-oculto')) return;
     // Todas las dependencias que apuntan a ESTE nodo, ordenadas por la altura
     // de su origen para que las flechas no se crucen.
     const origenes = depsDe(nodo)
       .map((id) => document.getElementById('fn-' + id))
-      .filter(Boolean)
+      .filter((o) => o && !o.classList.contains('is-oculto'))
       .sort((a, c) => a.getBoundingClientRect().top - c.getBoundingClientRect().top);
     if (!origenes.length) return;
     const b = nodo.getBoundingClientRect();
@@ -1886,6 +1888,90 @@ window.addEventListener('resize', () => {
   const panelFlujo = document.querySelector('[data-vista-panel="flujo"]');
   if (panelFlujo && !panelFlujo.hidden) dibujarFlujo();
 });
+
+/* Modo foco del grafo: un clic en un nodo muestra SOLO su cadena de dependencias
+   (lo que necesita antes y lo que depende de él) y oculta el resto. Otro clic en
+   el mismo nodo, un clic fuera, o el botón «Ver todo» vuelven a mostrarlo todo.
+   El detalle de la tarea sigue disponible con doble clic. */
+(function () {
+  const wrapEl = () => document.getElementById('flujo-wrap');
+  const idDe = (n) => (n.id || '').replace('fn-', '');
+  const depsDe = (n) => (n.dataset.deps || n.dataset.dep || '').split(',').map((s) => s.trim()).filter((s) => s && s !== '0');
+
+  function cadena(w, inicio) {
+    const nodos = [...w.querySelectorAll('.flujo-nodo')];
+    const porId = {}; const hijos = {};
+    nodos.forEach((n) => { porId[idDe(n)] = n; });
+    nodos.forEach((n) => depsDe(n).forEach((d) => { (hijos[d] = hijos[d] || []).push(idDe(n)); }));
+    const set = new Set([inicio]);
+    const arriba = [inicio];
+    while (arriba.length) { const id = arriba.pop(); (porId[id] ? depsDe(porId[id]) : []).forEach((d) => { if (!set.has(d)) { set.add(d); arriba.push(d); } }); }
+    const abajo = [inicio];
+    while (abajo.length) { const id = abajo.pop(); (hijos[id] || []).forEach((h) => { if (!set.has(h)) { set.add(h); abajo.push(h); } }); }
+    return set;
+  }
+
+  function verTodoBtn(mostrar) {
+    const w = wrapEl(); if (!w) return;
+    let btn = document.getElementById('flujo-vertodo');
+    if (mostrar) {
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button'; btn.id = 'flujo-vertodo'; btn.className = 'flujo-vertodo';
+        btn.textContent = 'Ver todo el grafo';
+        btn.addEventListener('click', (e) => { e.stopPropagation(); salirFoco(); });
+        w.parentNode.insertBefore(btn, w);
+      }
+      btn.hidden = false;
+    } else if (btn) { btn.hidden = true; }
+  }
+
+  function enfocar(inicio) {
+    const w = wrapEl(); if (!w) return;
+    const set = cadena(w, inicio);
+    w.classList.add('flujo--foco');
+    w.querySelectorAll('.flujo-nodo').forEach((n) => {
+      n.classList.toggle('is-oculto', !set.has(idDe(n)));
+      n.classList.toggle('is-foco-sel', idDe(n) === inicio);
+    });
+    w.dataset.foco = inicio;
+    if (typeof dibujarFlujo === 'function') dibujarFlujo();
+    verTodoBtn(true);
+  }
+
+  function salirFoco() {
+    const w = wrapEl(); if (!w) return;
+    w.classList.remove('flujo--foco');
+    w.querySelectorAll('.flujo-nodo').forEach((n) => n.classList.remove('is-oculto', 'is-foco-sel'));
+    delete w.dataset.foco;
+    if (typeof dibujarFlujo === 'function') dibujarFlujo();
+    verTodoBtn(false);
+  }
+  window.flujoSalirFoco = salirFoco;
+
+  // Captura: corre antes del handler de «abrir detalle» y lo evita con stopPropagation.
+  document.addEventListener('click', (e) => {
+    const w = wrapEl(); if (!w) return;
+    const nodo = e.target.closest('.flujo-nodo');
+    if (nodo && !nodo.classList.contains('nodo-externo') && w.contains(nodo)) {
+      e.stopPropagation();
+      const id = idDe(nodo);
+      (w.dataset.foco === id) ? salirFoco() : enfocar(id);
+      return;
+    }
+    if (w.classList.contains('flujo--foco') && e.target.closest('#flujo-wrap') && !e.target.closest('.flujo-nodo')) {
+      salirFoco();
+    }
+  }, true);
+
+  // Doble clic en un nodo: abre su detalle (el modal sigue accesible).
+  document.addEventListener('dblclick', (e) => {
+    const nodo = e.target.closest('.flujo-nodo[data-ver-tarea]');
+    if (!nodo) return;
+    e.preventDefault();
+    try { abrirDetalleTarea(JSON.parse(nodo.dataset.verTarea)); } catch (_) {}
+  });
+})();
 
 /* Guarda el estado de una tarea por AJAX (sin recargar → sin "brinco").
    Actualiza los contadores del kanban con lo que devuelve el servidor.

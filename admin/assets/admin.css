@@ -2022,6 +2022,22 @@ html.dark .dep-tag.dep-bloqueada { color: #ffb35c; }
 .flujo-nodo b { font-size: .88rem; font-weight: 700; color: var(--c-text); line-height: 1.35; }
 .flujo-nodo.nodo-hecho { opacity: .62; }
 .flujo-nodo.nodo-hecho b { text-decoration: line-through; }
+/* Modo foco: al clicar un nodo se muestra solo su cadena; el resto se oculta */
+.flujo-nodo.is-oculto { display: none; }
+.flujo-nodo.is-foco-sel {
+  border-color: var(--pc, var(--c-secondary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc, var(--c-secondary)) 22%, transparent);
+}
+.flujo-vertodo {
+  position: sticky; top: 6px; z-index: 6; align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 7px; margin: 0 0 12px;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  background: var(--n-bg); color: var(--c-text); font: inherit; font-size: .82rem; font-weight: 600;
+  border: 1.5px solid color-mix(in srgb, var(--pc, var(--c-secondary)) 45%, var(--n-bg));
+  box-shadow: var(--sh-mini);
+}
+.flujo-vertodo:hover { border-color: var(--pc, var(--c-secondary)); }
+.flujo-vertodo::before { content: "↞"; font-size: 1rem; line-height: 1; }
 .fn-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fn-meta .badge-estado { padding: 3px 9px; font-size: .66rem; }
 .fn-meta .prio-dot { margin-top: 0; }
