@@ -93,7 +93,7 @@ final class Colorimetria
 
     /** La salud de Releases (al_dia, riesgo, atrasado…) en el estado de la colorimetría. */
     public const DE_SALUD = ['al_dia' => 'ok', 'riesgo' => 'warn', 'atrasado' => 'crit', 'vencido' => 'crit', 'bloqueado' => 'crit',
-                             'futuro' => 'none', 'cerrado' => 'done', 'vacio' => 'nm', 'nm' => 'nm'];
+                             'validacion' => 'done', 'futuro' => 'none', 'cerrado' => 'done', 'vacio' => 'nm', 'nm' => 'nm'];
 
     public static function deSalud(string $salud): string { return self::DE_SALUD[$salud] ?? 'nm'; }
 

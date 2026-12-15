@@ -3749,6 +3749,7 @@ html.dark .eq-card:hover { background: color-mix(in srgb, var(--primary) 10%, va
 .rl-s--al_dia, .rl-s--cerrado { --s: var(--chart-2); --s-soft: var(--tone-verde-bg); --s-ink: var(--tone-verde-fg); }
 .rl-s--riesgo { --s: #E59A0B; --s-soft: var(--warning-soft); --s-ink: var(--warning-ink); }
 .rl-s--atrasado, .rl-s--vencido, .rl-s--bloqueado { --s: var(--danger); --s-soft: var(--danger-soft); --s-ink: var(--danger-ink); }
+.rl-s--validacion { --s: var(--petroleo); --s-soft: var(--tone-petroleo-bg); --s-ink: var(--tone-petroleo-fg); }
 .rl-s--futuro, .rl-s--vacio { --s: var(--line-strong); --s-soft: var(--surface-sunken); --s-ink: var(--ink-muted); }
 .rl-r--cumplido { --r: var(--chart-2); --r-soft: var(--tone-verde-bg); --r-ink: var(--tone-verde-fg); }
 .rl-r--parcial { --r: #E59A0B; --r-soft: var(--warning-soft); --r-ink: var(--warning-ink); }
@@ -5564,6 +5565,7 @@ html .rl-s--cerrado, html.dark .rl-s--cerrado { --s: var(--col-done-solid); --s-
 html .rl-s--riesgo, html.dark .rl-s--riesgo { --s: var(--col-warn-solid); --s-soft: var(--col-warn-bg); --s-ink: var(--col-warn-fg); }
 html .rl-s--atrasado, html .rl-s--vencido, html .rl-s--bloqueado,
 html.dark .rl-s--atrasado, html.dark .rl-s--vencido, html.dark .rl-s--bloqueado { --s: var(--col-crit-solid); --s-soft: var(--col-crit-bg); --s-ink: var(--col-crit-fg); }
+html .rl-s--validacion, html.dark .rl-s--validacion { --s: var(--petroleo); --s-soft: var(--tone-petroleo-bg); --s-ink: var(--tone-petroleo-fg); }
 html .rl-s--futuro, html .rl-s--vacio, html.dark .rl-s--futuro, html.dark .rl-s--vacio { --s: var(--col-none-solid); --s-soft: var(--col-none-bg); --s-ink: var(--col-none-fg); }
 html .rl-r--cumplido, html.dark .rl-r--cumplido { --r: var(--col-ok-solid); --r-soft: var(--col-ok-bg); --r-ink: var(--col-ok-fg); }
 html .rl-r--parcial, html.dark .rl-r--parcial { --r: var(--col-warn-solid); --r-soft: var(--col-warn-bg); --r-ink: var(--col-warn-fg); }

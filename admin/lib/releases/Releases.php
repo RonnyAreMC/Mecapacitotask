@@ -63,13 +63,14 @@ final class Releases
 
     /** Salud de un ítem frente a lo que el plan esperaba hoy. */
     public const SALUD = [
-        'al_dia'    => ['Al día',        'verde'],
-        'riesgo'    => ['En riesgo',     'amarillo'],
-        'atrasado'  => ['Atrasado',      'rojo'],
-        'vencido'   => ['Vencido',       'rojo'],
-        'bloqueado' => ['Bloqueado',     'rojo'],
-        'futuro'    => ['Aún no inicia', 'gris'],
-        'cerrado'   => ['Terminado',     'verde'],
+        'al_dia'     => ['Al día',        'verde'],
+        'riesgo'     => ['En riesgo',     'amarillo'],
+        'atrasado'   => ['Atrasado',      'rojo'],
+        'vencido'    => ['Vencido',       'rojo'],
+        'bloqueado'  => ['Bloqueado',     'rojo'],
+        'futuro'     => ['Aún no inicia', 'gris'],
+        'validacion' => ['En validación', 'petroleo'],
+        'cerrado'    => ['Terminado',     'verde'],
     ];
 
     public const COLORES = ['R0' => '#64748B', 'R1' => '#2970EB', 'R2' => '#7C3AED', 'R3' => '#0EA5A4', 'R4' => '#E8710A'];
@@ -405,6 +406,10 @@ final class Releases
         $estado = (string)($it['estado'] ?? 'por_iniciar');
         if ($estado === 'cerrado') return 'cerrado';
         if ($estado === 'bloqueado') return 'bloqueado';
+        // Con todas las tareas hechas (o el avance ya en 100) queda «En validación»:
+        // el trabajo ya está, así que NO sale en rojo aunque la fecha haya pasado;
+        // solo falta que una revisión o un editor lo dé por «Terminado».
+        if ($estado === 'validacion' || (int)($it['avance'] ?? 0) >= 100) return 'validacion';
         $ini = (string)($it['inicio'] ?? '');
         $fin = (string)($it['fin'] ?? '');
         if ($ini !== '' && $hoy < $ini) return 'futuro';
