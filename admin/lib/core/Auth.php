@@ -166,7 +166,13 @@ class Auth
     {
         $d = (string)($_SESSION['tras_login'] ?? '');
         unset($_SESSION['tras_login']);
-        return preg_match('#^[a-z_]+\.php(\?[^\s<>"\'\\\\]*)?$#', $d) ? $d : 'index.php';
+        if (!preg_match('#^([a-z_]+\.php)(\?[^\s<>"\'\\\\]*)?$#', $d, $m)) return 'index.php';
+        // Nunca aterrizar en un endpoint que solo devuelve JSON/datos (aunque una
+        // sesión vieja lo tenga guardado): se vería el JSON crudo tras entrar.
+        $soloDatos = ['aportes.php', 'notificaciones.php', 'api.php', 'actions.php',
+                      'pizarra_api.php', 'notas_api.php', 'logo.php', 'firma_logo.php',
+                      'video.php', 'nota_ver.php'];
+        return in_array($m[1], $soloDatos, true) ? 'index.php' : $d;
     }
 
     /** Inicia sesión directamente para un colaborador (usado por Google login). */
@@ -273,8 +279,12 @@ class Auth
     {
         if (PHP_SAPI === 'cli') return;
         if (!self::usuario()) {
-            // Para volver a esa misma página después de entrar (p. ej. la app del correo en el celular)
-            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            // Para volver a esa misma página después de entrar (p. ej. la app del correo en el celular).
+            // SOLO si es una navegación de verdad del navegador (el navegador pide text/html y
+            // Sec-Fetch-Mode: navigate). Un fetch/XHR de un endpoint JSON (aportes.php, *_api.php,
+            // notificaciones.php…) que cae aquí al perderse la sesión NO debe quedar como destino:
+            // si no, al entrar el login te mandaba a ese endpoint y veías el JSON crudo.
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && self::esNavegacionHtml()) {
                 $pag = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
                 $q   = (string)($_SERVER['QUERY_STRING'] ?? '');
                 if (preg_match('/^[a-z_]+\.php$/', $pag) && $pag !== 'index.php') {
@@ -284,6 +294,21 @@ class Auth
             header('Location: ' . urlPanel('login.php'));
             exit;
         }
+    }
+
+    /**
+     * ¿La petición es una navegación normal del navegador (barra de direcciones,
+     * clic en un enlace), y no un fetch/XHR de datos? Así solo esas quedan como
+     * «volver aquí tras entrar». Un fetch de JSON manda Accept application/json
+     * (o comodín) y Sec-Fetch-Mode cors/no-cors; una navegación pide text/html
+     * y Sec-Fetch-Mode navigate.
+     */
+    private static function esNavegacionHtml(): bool
+    {
+        $modo = strtolower((string)($_SERVER['HTTP_SEC_FETCH_MODE'] ?? ''));
+        if ($modo !== '') return $modo === 'navigate';   // navegadores modernos: señal fiable
+        // Sin Sec-Fetch (navegadores viejos/proxies): cae a Accept. Una navegación pide text/html.
+        return str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html');
     }
 
     /** Exige rol administrador para acciones que modifican datos. */

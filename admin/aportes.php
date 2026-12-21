@@ -20,6 +20,13 @@ if (!$proyecto || !puedeVerProyecto($id) || Auth::esSupervisor()) {
     exit;
 }
 
+// Ya pasó el control de sesión (bootstrap + el 403 de arriba). Lo que sigue es
+// lento (traer hasta 3000 commits por repo desde GitLab/GitHub). Si mantuviéramos
+// el candado del archivo de sesión, cualquier otra pestaña o petición del mismo
+// usuario se quedaría esperando y el panel «se sentiría lento/congelado». Lo
+// soltamos ya: aquí abajo no se vuelve a escribir en la sesión.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
 $repos = ProyectoRepo::repos($proyecto);
 
 // Ramas disponibles: la unión (para "Todos los repos") y también por repo, para
