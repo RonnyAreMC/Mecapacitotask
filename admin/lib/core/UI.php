@@ -91,8 +91,12 @@ class UI
         }
         ?>
 <!DOCTYPE html>
-<?php $nvTemporada = self::navidad(); ?>
-<html lang="es"<?= $nvTemporada['vigente'] ? ' class="is-navidad"' . ($nvTemporada['copos'] ? ' data-nv-copos' : '') . ($nvTemporada['santa'] ? ' data-nv-santa' : '') . ($nvTemporada['logo'] !== '' ? ' data-nv-logo="' . e($nvTemporada['logo']) . '"' : '') : '' ?>>
+<?php $nvTemporada = self::navidad();
+// Las temporadas son un catálogo (Ajustes → Identidad) y se ve una sola: si el Año nuevo está vigente, la Navidad no
+$anTemporada = self::anioNuevo();
+if ($anTemporada['vigente']) $nvTemporada['vigente'] = false; ?>
+<html lang="es"<?= $nvTemporada['vigente'] ? ' class="is-navidad"' . ($nvTemporada['copos'] ? ' data-nv-copos' : '') . ($nvTemporada['santa'] ? ' data-nv-santa' : '') . ($nvTemporada['logo'] !== '' ? ' data-nv-logo="' . e($nvTemporada['logo']) . '"' : '')
+    : ($anTemporada['vigente'] ? ' class="is-anionuevo" data-an-anio="' . (int)$anTemporada['anio'] . '"' . ($anTemporada['fuegos'] ? ' data-an-fuegos' : '') . ($anTemporada['monigote'] ? ' data-an-monigote' : '') . ($anTemporada['cabala'] ? ' data-an-cabala-on' : '') : '') ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -133,6 +137,10 @@ class UI
 <?php endif; ?>
 <?php if (is_file(__DIR__ . '/../../assets/firmas.css')): /* firma de documentos (firmas.php, firma.php y «Mi firma» del perfil) */ ?>
 <link rel="stylesheet" href="<?= asset('assets/firmas.css') ?>">
+<?php endif; ?>
+<?php if ($anTemporada['vigente'] && is_file(__DIR__ . '/../../assets/anionuevo.css')): /* Año nuevo / año viejo (Ajustes → Identidad): serpentinas, cuenta regresiva, cábalas y el monigote */ ?>
+<link rel="stylesheet" href="<?= asset('assets/anionuevo.css') ?>">
+<script src="<?= asset('assets/anionuevo.js') ?>" defer></script>
 <?php endif; ?>
 <?php if ($nvTemporada['vigente'] && is_file(__DIR__ . '/../../assets/navidad.css')): /* Temporada navideña (Ajustes → Identidad): adornos sutiles */ ?>
 <link rel="stylesheet" href="<?= asset('assets/navidad.css') ?>">
@@ -2139,6 +2147,36 @@ if (is_file(__DIR__ . '/../help/Tutoriales.php') && Auth::usuario() && !verComo(
         $n['logo'] = is_file($gorro) && empty(Config::get('logo')) ? asset('iconos/navidad/logo-gorro.png') : '';
         $n['vigente'] = $n['activa'] && $n['inicio'] <= $hoy && $hoy <= $n['fin'];
         return $n;
+    }
+
+    /**
+     * Año nuevo / año viejo (Ajustes → Identidad), a la ecuatoriana: serpentinas
+     * bajo la cabecera, la cuenta regresiva a la medianoche, la cábala del color
+     * con el que cada quien recibe el año, el monigote del año viejo para
+     * quemarlo (con su testamento) y fuegos artificiales. Como la Navidad: solo
+     * entre sus fechas. Es del mismo catálogo: encender una apaga la otra.
+     * → ['activa', 'inicio', 'fin', 'fuegos', 'monigote', 'cabala', 'anio', 'vigente']
+     */
+    public static function anioNuevo(): array
+    {
+        $hoy = date('Y-m-d');
+        // Fechas sugeridas: del 26 de diciembre al 3 de enero del cambio de año en curso o el que viene
+        $anio = (int)date('Y') - ((int)date('n') === 1 && (int)date('j') <= 6 ? 1 : 0);
+        $c = (array)(Config::get('anio_nuevo') ?? []);
+        $fecha = fn($v, string $def) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : $def;
+        $si = fn(string $k) => array_key_exists($k, $c) ? !empty($c[$k]) : true;
+        $a = [
+            'activa'   => !empty($c['activa']),
+            'inicio'   => $fecha($c['inicio'] ?? null, $anio . '-12-26'),
+            'fin'      => $fecha($c['fin'] ?? null, ($anio + 1) . '-01-03'),
+            'fuegos'   => $si('fuegos'),
+            'monigote' => $si('monigote'),
+            'cabala'   => $si('cabala'),
+        ];
+        // El año que llega: el de la fecha final (en enero ya es el que empezó)
+        $a['anio'] = (int)substr($a['fin'], 0, 4) ?: ($anio + 1);
+        $a['vigente'] = $a['activa'] && $a['inicio'] <= $hoy && $hoy <= $a['fin'];
+        return $a;
     }
 
     /** Elegir la portada de un proyecto: miniaturas, más «automática» y «sin portada». */

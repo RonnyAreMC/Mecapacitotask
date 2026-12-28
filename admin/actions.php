@@ -3939,7 +3939,9 @@ switch ($accion) {
         if ($nvIni === '' || $nvFin === '') redirigir('ajustes.php', 'Pon las dos fechas de la temporada navideña.', 'error');
         if ($nvFin < $nvIni) redirigir('ajustes.php', 'La temporada navideña termina antes de empezar: revisa las fechas.', 'error');
         $nvActiva = !empty($_POST['activa']);
-        Config::guardar(['navidad' => ['activa' => $nvActiva, 'inicio' => $nvIni, 'fin' => $nvFin, 'copos' => !empty($_POST['copos']), 'santa' => !empty($_POST['santa'])]]);
+        // Es del catálogo de temporadas: encender la Navidad apaga el Año nuevo
+        $nvOtra = $nvActiva ? ['anio_nuevo' => ['activa' => false] + (array)(Config::get('anio_nuevo') ?? [])] : [];
+        Config::guardar(['navidad' => ['activa' => $nvActiva, 'inicio' => $nvIni, 'fin' => $nvFin, 'copos' => !empty($_POST['copos']), 'santa' => !empty($_POST['santa'])]] + $nvOtra);
         $nvFmt = fn(string $f) => (int)date('j', strtotime($f)) . ' ' . ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][(int)date('n', strtotime($f)) - 1];
         $nvHoy = date('Y-m-d');
         redirigir('ajustes.php', !$nvActiva
@@ -3947,6 +3949,26 @@ switch ($accion) {
             : ($nvIni <= $nvHoy && $nvHoy <= $nvFin
                 ? 'Temporada navideña encendida: ya se ve en todo el panel, hasta el ' . $nvFmt($nvFin) . '.'
                 : 'Temporada navideña encendida: se verá del ' . $nvFmt($nvIni) . ' al ' . $nvFmt($nvFin) . '.'));
+
+    case 'anionuevo_conf':
+        // Año nuevo / año viejo (Ajustes → Identidad): como la Navidad, con sus fechas; encenderlo apaga la Navidad
+        $anFecha = fn(string $k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) && strtotime((string)$_POST[$k]) ? (string)$_POST[$k] : '';
+        $anIni = $anFecha('inicio');
+        $anFin = $anFecha('fin');
+        if ($anIni === '' || $anFin === '') redirigir('ajustes.php', 'Pon las dos fechas del Año nuevo.', 'error');
+        if ($anFin < $anIni) redirigir('ajustes.php', 'El Año nuevo termina antes de empezar: revisa las fechas.', 'error');
+        $anActiva = !empty($_POST['activa']);
+        $anOtra = $anActiva ? ['navidad' => ['activa' => false] + (array)(Config::get('navidad') ?? [])] : [];
+        Config::guardar(['anio_nuevo' => ['activa' => $anActiva, 'inicio' => $anIni, 'fin' => $anFin, 'fuegos' => !empty($_POST['fuegos']),
+            'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala'])]] + $anOtra);
+        $anFmt = fn(string $f) => (int)date('j', strtotime($f)) . ' ' . ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][(int)date('n', strtotime($f)) - 1];
+        $anHoy = date('Y-m-d');
+        redirigir('ajustes.php', !$anActiva
+            ? 'Año nuevo apagado: el panel luce como siempre.'
+            : ($anIni <= $anHoy && $anHoy <= $anFin
+                ? 'Año nuevo encendido: ya se ve en todo el panel, hasta el ' . $anFmt($anFin) . '.'
+                : 'Año nuevo encendido: se verá del ' . $anFmt($anIni) . ' al ' . $anFmt($anFin) . '.')
+            . ($anOtra ? ' La Navidad quedó apagada.' : ''));
 
     case 'config_guardar':
         $def = Config::defaults();

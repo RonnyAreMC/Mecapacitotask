@@ -117,6 +117,23 @@ UI::cabecera(
         <button type="button" class="mc-iconbtn" onclick="document.getElementById('dlg-navidad').showModal()" aria-label="Editar la temporada navideña" data-ds-tip="Editar la temporada navideña"><?= UI::iconoDS('editar', 18) ?></button>
       </section>
 
+      <?php /* Año nuevo / año viejo: del mismo catálogo de temporadas (encender una apaga la otra); se edita en dlg-anionuevo */
+        $anT = UI::anioNuevo();
+        $anEstado = !$anT['activa'] ? ['Apagado', 'bl-t--gris'] : ($anT['vigente'] ? ['Encendido · se ve ahora', 'bl-t--verde'] : ['Encendido · empieza el ' . $nvFmt($anT['inicio']), 'bl-t--azul']); ?>
+      <section class="card-base ajuste-card nvaj">
+        <span class="nvaj__ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28"><g stroke-width="1.6" stroke-linecap="round"><path d="M12 12V3" stroke="#C9A227"/><path d="M12 12l6.4-6.4" stroke="#E23B3B"/><path d="M12 12h9" stroke="#22A45D"/><path d="M12 12l6.4 6.4" stroke="#2B76F7"/><path d="M12 12v9" stroke="#F5C518"/><path d="M12 12l-6.4 6.4" stroke="#EC6FA8"/><path d="M12 12H3" stroke="#F97316"/><path d="M12 12L5.6 5.6" stroke="#8B5CF6"/></g><circle cx="12" cy="12" r="2.2" fill="#F1D27A"/></svg></span>
+        <div class="nvaj__txt">
+          <h2 class="font-display">Año nuevo · año viejo</h2>
+          <p class="ajuste-ayuda">A la ecuatoriana: serpentinas bajo la cabecera, la cuenta regresiva a la medianoche, la cábala del color con el que cada quien recibe el <?= (int)$anT['anio'] ?> (amarillo, rojo, verde, blanco… y qué significa), el monigote del año viejo para quemarlo con su testamento y fuegos artificiales. Solo se ve entre sus fechas; al encenderlo se apaga la Navidad.</p>
+        </div>
+        <dl class="nvaj__datos">
+          <div><dt>Estado</dt><dd><span class="bl-est <?= $anEstado[1] ?>"><?= e($anEstado[0]) ?></span></dd></div>
+          <div><dt>Fechas</dt><dd><?= e($nvFmt($anT['inicio'])) ?> → <?= e($nvFmt($anT['fin'])) ?></dd></div>
+          <div><dt>Qué lleva</dt><dd><?= e(implode(' · ', array_filter([$anT['cabala'] ? 'Cábalas' : '', $anT['monigote'] ? 'Año viejo' : '', $anT['fuegos'] ? 'Fuegos' : ''])) ?: 'Solo serpentinas y la cuenta') ?></dd></div>
+        </dl>
+        <button type="button" class="mc-iconbtn" onclick="document.getElementById('dlg-anionuevo').showModal()" aria-label="Editar el Año nuevo" data-ds-tip="Editar el Año nuevo"><?= UI::iconoDS('editar', 18) ?></button>
+      </section>
+
     </div>
   </div>
 
@@ -1244,6 +1261,33 @@ UI::cabecera(
       </div>
       <?= UI::checkDS('copos', $nvM['copos'], 'Copos en el menú', 'Unos pocos copos, dorados y blancos, cayendo despacio solo en el menú lateral.') ?>
       <?= UI::checkDS('santa', $nvM['santa'], 'Papá Noel en las esquinas', 'Una vez por hora aparece en 3D en una esquina de abajo, saluda y se va (unos segundos).') ?>
+    </div>
+    <footer class="ds-modal__foot">
+      <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>
+      <button class="mc-btn mc-btn--primary mc-btn--md"><?= UI::iconoDS('check', 18) ?><span class="mc-btn__label">Guardar</span></button>
+    </footer>
+  </form>
+</dialog>
+
+<?php $anM = UI::anioNuevo(); ?>
+<dialog class="ds-modal" id="dlg-anionuevo" aria-labelledby="dlg-an-t">
+  <form method="post" action="actions.php" class="ds">
+    <input type="hidden" name="accion" value="anionuevo_conf">
+    <header class="ds-modal__head">
+      <span class="mc-tile mc-tile--sm mc-tile--amarillo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><g stroke-width="1.8" stroke-linecap="round"><path d="M12 12V3" stroke="#C9A227"/><path d="M12 12l6.4-6.4" stroke="#E23B3B"/><path d="M12 12h9" stroke="#22A45D"/><path d="M12 12l6.4 6.4" stroke="#2B76F7"/><path d="M12 12v9" stroke="#F5C518"/><path d="M12 12l-6.4 6.4" stroke="#EC6FA8"/><path d="M12 12H3" stroke="#F97316"/><path d="M12 12L5.6 5.6" stroke="#8B5CF6"/></g></svg></span>
+      <div><h2 class="ds-modal__title" id="dlg-an-t">Año nuevo · año viejo</h2>
+        <p class="ds-modal__sub">Se enciende para todo el panel, se apaga sola al pasar la fecha final y apaga la Navidad.</p></div>
+      <button type="button" class="mc-iconbtn mc-iconbtn--sm" data-cerrar-dlg aria-label="Cerrar"><?= UI::iconoDS('cerrar', 18) ?></button>
+    </header>
+    <div class="ds-modal__body nvaj-form">
+      <?= UI::checkDS('activa', $anM['activa'], 'Encendido para todo el panel', 'Solo se ve entre estas fechas. Al encenderlo, la temporada navideña se apaga.') ?>
+      <div class="campo-doble">
+        <label class="campo"><span>Desde</span><input class="input-meca" type="date" name="inicio" value="<?= e($anM['inicio']) ?>" required></label>
+        <label class="campo"><span>Hasta</span><input class="input-meca" type="date" name="fin" value="<?= e($anM['fin']) ?>" required></label>
+      </div>
+      <?= UI::checkDS('cabala', $anM['cabala'], 'La cábala del color', 'Cada quien elige con qué color recibe el año (amarillo: dinero; rojo: amor; verde: salud…) y el panel se tiñe de ese color. Con las otras cábalas: las uvas, las maletas, las lentejas.') ?>
+      <?= UI::checkDS('monigote', $anM['monigote'], 'El monigote del año viejo', 'Un año viejo en una esquina: se quema con un clic, lee su testamento y se va en humo.') ?>
+      <?= UI::checkDS('fuegos', $anM['fuegos'], 'Fuegos artificiales', 'Al quemar el año viejo y al llegar la medianoche, unos segundos. Con «reducir movimiento» no salen.') ?>
     </div>
     <footer class="ds-modal__foot">
       <button type="button" class="mc-btn mc-btn--ghost mc-btn--md" data-cerrar-dlg><span class="mc-btn__label">Cancelar</span></button>

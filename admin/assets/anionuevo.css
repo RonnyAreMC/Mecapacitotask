@@ -1,0 +1,145 @@
+/* =========================================================
+   Año nuevo · año viejo (Ajustes → Identidad), a la ecuatoriana. Solo se
+   carga entre sus fechas (UI::anioNuevo) y todo va bajo html.is-anionuevo:
+   si se apaga, el panel luce como siempre.
+     · Serpentinas fijas bajo la cabecera (sin moverse).
+     · La cuenta regresiva a la medianoche, en la cabecera.
+     · La cábala del color: cada quien elige con qué color recibe el año y
+       el panel se tiñe de ese color (html[data-an-cabala], anionuevo.js).
+     · El monigote del año viejo en una esquina: se quema con un clic.
+     · Fuegos artificiales unos segundos (canvas), nunca en bucle.
+   Con «reducir movimiento» nada se anima.
+   ========================================================= */
+html.is-anionuevo {
+  --an-oro: #C9A227;
+  --an-oro-claro: #F1D27A;
+  --an-noche: #1E1B4B;
+  --an-c: #C9A227;   /* el color de la cábala; sin elegir, dorado */
+  --elegido-canto: linear-gradient(125deg, rgb(241 210 122 / .98), color-mix(in srgb, var(--an-c) 85%, transparent) 38%, rgb(255 255 255 / 0) 62%, rgb(201 162 39 / .9));
+  --elegido-luz: inset 0 1px 0 rgb(255 255 255 / .9), 0 4px 14px -6px color-mix(in srgb, var(--an-c) 60%, transparent);
+}
+html.is-anionuevo.dark { --elegido-luz: inset 0 1px 0 rgb(255 255 255 / .1), 0 4px 16px -6px color-mix(in srgb, var(--an-c) 50%, transparent); }
+/* Los colores de la cábala */
+html.is-anionuevo[data-an-cabala="amarillo"] { --an-c: #F5C518; }
+html.is-anionuevo[data-an-cabala="rojo"]     { --an-c: #E23B3B; }
+html.is-anionuevo[data-an-cabala="verde"]    { --an-c: #22A45D; }
+html.is-anionuevo[data-an-cabala="blanco"]   { --an-c: #CBD5E1; }
+html.is-anionuevo.dark[data-an-cabala="blanco"] { --an-c: #F4F4F5; }
+html.is-anionuevo[data-an-cabala="rosado"]   { --an-c: #EC6FA8; }
+html.is-anionuevo[data-an-cabala="azul"]     { --an-c: #2B76F7; }
+html.is-anionuevo[data-an-cabala="naranja"]  { --an-c: #F97316; }
+html.is-anionuevo[data-an-cabala="dorado"]   { --an-c: #C9A227; }
+
+/* ---------- El panel teñido con el color de la cábala ---------- */
+html.is-anionuevo .ds-enc__fila {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--an-c) 20%, var(--sidebar-bg)), var(--sidebar-bg));
+  border-bottom-color: color-mix(in srgb, var(--an-c) 45%, var(--line));
+}
+html.is-anionuevo body {
+  background-image: radial-gradient(1100px 360px at 72% -140px, color-mix(in srgb, var(--an-c) 24%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+}
+html.is-anionuevo .sidebar .sidebar-link.active { box-shadow: inset 3px 0 0 var(--an-c), var(--elegido-luz); }
+
+/* ---------- Serpentinas y papel picado bajo la cabecera (quietas) ---------- */
+html.is-anionuevo #ds-topbar { position: relative; }
+.an-serpentinas { position: absolute; left: 0; right: 0; bottom: -12px; height: 20px; z-index: 3; pointer-events: none; }
+.an-serpentinas svg { display: block; width: 100%; height: 20px; overflow: visible; }
+
+/* ---------- La cuenta regresiva (botón en la cabecera: abre las cábalas) ---------- */
+.an-cuenta {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  height: 38px; padding: 0 14px 0 10px; border: 0; border-radius: var(--radius-md, 12px);
+  background: linear-gradient(135deg, #1E1B4B, #3730A3); color: #fff; cursor: pointer;
+  font: 700 .86rem/1 var(--font-sans); white-space: nowrap;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--an-c) 75%, transparent), 0 6px 16px -10px rgb(30 27 75 / .8);
+  transition: transform .12s ease;
+}
+.an-cuenta:hover { transform: translateY(-1px); }
+.an-cuenta:focus-visible { outline: none; box-shadow: var(--focus-ring), inset 0 0 0 1.5px var(--an-c); }
+.an-cuenta svg { flex: none; width: 20px; height: 20px; }
+.an-cuenta__n { color: var(--an-oro-claro); font-variant-numeric: tabular-nums; }
+.an-cuenta__punto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--an-c); box-shadow: 0 0 0 2px rgb(255 255 255 / .3); }
+@media (max-width: 900px) {
+  /* En el celular la cuenta va en su propia fila, debajo de los botones */
+  html.is-anionuevo .ds-enc__fila { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; row-gap: 8px; }
+  .an-cuenta { order: 5; justify-content: center; width: 100%; height: 34px; }
+}
+
+/* ---------- El monigote en su esquina ---------- */
+.an-monigote {
+  position: fixed; right: 18px; bottom: 12px; z-index: 40;
+  width: 64px; height: 108px; padding: 0; border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / .22)); transition: transform .15s ease;
+}
+.an-monigote:hover { transform: translateY(-3px) rotate(-4deg); }
+.an-monigote:focus-visible { outline: 2px solid var(--an-c); outline-offset: 4px; border-radius: 12px; }
+.an-monigote svg { width: 100%; height: 100%; }
+@media (max-width: 900px) { .an-monigote { display: none; } }
+
+/* ---------- La ventana «Recibe el año» ---------- */
+.an-dlg { width: min(760px, calc(100vw - 32px)); }
+.an-sec-t { margin: 18px 0 4px; color: var(--ink); font-size: .95rem; font-weight: 800; }
+.an-sec-t:first-child { margin-top: 0; }
+.an-sec-d { margin: 0 0 10px; color: var(--ink-muted); font-size: .84rem; line-height: 1.45; }
+.an-colores { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.an-color {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 0; border-radius: 12px;
+  background: var(--surface-sunken); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+.an-color:hover { background: color-mix(in srgb, var(--m) 10%, var(--surface-sunken)); }
+.an-color:focus-visible { outline: 2px solid var(--m); outline-offset: 2px; }
+.an-color.is-on { background: color-mix(in srgb, var(--m) 14%, var(--surface, #fff)); box-shadow: inset 0 0 0 2px var(--m); }
+.an-color__m { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--m); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
+.an-color b { display: block; font-size: .88rem; }
+.an-color small { display: block; margin-top: 2px; color: var(--ink-muted); font-size: .76rem; line-height: 1.35; }
+.an-quemar { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(135deg, #FFF7ED, #FEF3C7); }
+html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface)); }
+.an-quemar > svg { flex: none; width: 56px; height: 94px; }
+.an-quemar p { margin: 0 0 10px; color: var(--ink-2, #57575B); font-size: .86rem; line-height: 1.45; }
+.an-quemar .mc-btn svg { width: 18px; height: 18px; }
+.an-consejos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.an-consejos li { padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken); color: var(--ink-2, #57575B); font-size: .82rem; line-height: 1.4; }
+.an-consejos b { display: block; margin-bottom: 2px; color: var(--ink); font-size: .86rem; }
+
+/* ---------- La quema del año viejo ---------- */
+.an-quema {
+  position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; overflow: auto;
+  background: radial-gradient(circle at 50% 75%, rgb(80 26 0 / .97), rgb(12 10 26 / .985) 70%); color: #fff;
+}
+.an-quema__escena { display: grid; grid-template-columns: auto minmax(0, 380px); align-items: center; gap: 32px; max-width: 780px; padding: 24px; }
+.an-quema__mono { position: relative; width: 200px; height: 330px; }
+.an-quema__mono .an-mono { width: 100%; height: 100%; transition: filter 3.2s ease, opacity 1.2s ease 3s; }
+.an-quema.is-ardiendo .an-mono { filter: brightness(.22) saturate(.3); opacity: .12; }
+.an-llamas {
+  position: absolute; left: -12%; right: -12%; bottom: -4%; height: 112%; pointer-events: none;
+  transform-origin: 50% 100%; transform: scaleY(.12); opacity: 0;
+  transition: transform 2.6s cubic-bezier(.2, .8, .2, 1), opacity .4s ease;
+}
+.an-quema.is-ardiendo .an-llamas { transform: scaleY(1); opacity: 1; }
+.an-quema.is-ceniza .an-llamas { transform: scaleY(.08); opacity: 0; transition-duration: 1.4s; }
+.an-llama { transform-box: fill-box; transform-origin: 50% 100%; animation: an-llama .65s ease-in-out infinite alternate; }
+.an-llama:nth-child(2) { animation-duration: .8s; animation-delay: -.3s; }
+.an-llama:nth-child(3) { animation-duration: .55s; animation-delay: -.15s; }
+@keyframes an-llama { from { transform: scaleY(1) skewX(-4deg); } to { transform: scaleY(1.14) skewX(4deg); } }
+.an-quema__txt h2 { margin: 0 0 10px; color: #FDE68A; font: 800 1.35rem/1.2 var(--font-display, var(--font-sans)); }
+.an-testamento { margin: 0; padding-left: 18px; color: #FFEFD5; font-size: .92rem; line-height: 1.5; }
+.an-testamento li { opacity: 0; transform: translateY(6px); transition: opacity .5s ease, transform .5s ease; }
+.an-testamento li + li { margin-top: 4px; }
+.an-testamento li.is-v { opacity: 1; transform: none; }
+.an-feliz { margin: 16px 0 0; color: #FDE68A; font: 800 2.1rem/1.1 var(--font-display, var(--font-sans)); opacity: 0; transform: scale(.92); transition: opacity .6s ease, transform .6s ease; }
+.an-quema.is-feliz .an-feliz { opacity: 1; transform: none; }
+.an-quema__cerrar { position: absolute; top: 18px; right: 18px; }
+@media (max-width: 640px) {
+  .an-quema__escena { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; }
+  .an-quema__mono { width: 140px; height: 232px; }
+  .an-feliz { font-size: 1.7rem; }
+}
+canvas.an-fuegos { position: fixed; inset: 0; z-index: 3001; width: 100vw; height: 100vh; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .an-llama { animation: none; }
+  .an-monigote, .an-cuenta { transition: none; }
+  .an-quema *, .an-quema { transition: none !important; }
+}
