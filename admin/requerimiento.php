@@ -68,7 +68,15 @@ $rico = function (string $t): string {
 /** Ícono de un documento según su extensión. */
 $icoAdj = fn(string $ext) => match (strtolower($ext)) {
     'pdf' => 'fa-file-pdf', 'doc', 'docx' => 'fa-file-word', 'xls', 'xlsx', 'csv' => 'fa-file-excel',
-    'png', 'jpg', 'jpeg', 'gif', 'webp' => 'fa-file-image', default => 'fa-file',
+    'png', 'jpg', 'jpeg', 'gif', 'webp' => 'fa-file-image',
+    'zip', 'rar' => 'fa-file-zipper', 'ppt', 'pptx' => 'fa-file-powerpoint', 'txt' => 'fa-file-lines',
+    default => 'fa-file',
+};
+/** Color del tipo de archivo (recuadro del ícono), con el verde del DS por defecto. */
+$colAdj = fn(string $ext) => match (strtolower($ext)) {
+    'pdf' => '#D64541', 'doc', 'docx' => '#2B6CB0', 'xls', 'xlsx', 'csv' => '#1E8E54',
+    'png', 'jpg', 'jpeg', 'gif', 'webp' => '#7C5CBF', 'zip', 'rar' => '#C2772B',
+    'ppt', 'pptx' => '#D06A2C', default => '#64748B',
 };
 
 // Lo que hace falta para Editar y Asignar (solo el administrador)
@@ -309,9 +317,10 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
           $cuandoDoc = substr((string)($a['subido'] ?? ($req['creado'] ?? '')), 0, 16);
         ?>
         <li class="rq-doc">
+          <span class="rq-doc__ico" style="--doc:<?= $colAdj($ext) ?>" aria-hidden="true"><i class="fa-solid <?= $icoAdj($ext) ?>"></i></span>
           <a class="rq-doc__abrir" href="<?= e($ruta) ?>" target="_blank" rel="noopener" title="Abrir «<?= e($nom) ?>»">
-            <i class="fa-solid <?= $icoAdj($ext) ?>" aria-hidden="true"></i>
             <span class="rq-doc__nom"><?= e($nom) ?></span>
+            <span class="rq-doc__ext"><?= e(strtoupper($ext ?: 'archivo')) ?></span>
           </a>
           <span class="rq-doc__meta"><?= $quienDoc ? 'Subió ' . e(explode(' ', trim($nombreDe($quienDoc)))[0]) : 'Subido' ?><?= $cuandoDoc !== '' ? ' · ' . e($cuandoDoc) : '' ?></span>
           <?php if ($ruta !== ''): ?>

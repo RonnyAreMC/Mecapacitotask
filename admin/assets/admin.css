@@ -3524,30 +3524,48 @@ html.dark .chip-copiar code { background: var(--c-bg-soft); }
 .adj-chip > i:last-child { color: var(--c-text-soft); font-size: .74rem; }
 .adj-chip:hover { color: var(--c-secondary); box-shadow: var(--sh-mini), 0 0 0 1.5px rgba(var(--c-secondary-rgb), .35); }
 
-/* Documentos de un requerimiento: cada fila con quién lo subió y descarga directa */
+/* Documentos de un requerimiento: ficha por archivo con tipo, quién lo subió y descarga */
 .rq-docs2 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .rq-doc {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto;
-  align-items: center; column-gap: 10px; row-gap: 2px;
-  padding: 9px 12px; border-radius: 14px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
+  align-items: center; column-gap: 12px; row-gap: 1px;
+  padding: 10px 12px; border-radius: 15px;
   background: var(--n-bg); box-shadow: var(--sh-mini);
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+.rq-doc:hover { transform: translateY(-1px); box-shadow: var(--sh-mini), 0 6px 16px rgba(30, 55, 100, .09); }
+/* Recuadro del ícono, tintado según el tipo de archivo (--doc) */
+.rq-doc__ico {
+  grid-column: 1; grid-row: 1 / span 2; align-self: center;
+  width: 40px; height: 40px; border-radius: 12px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem;
+  color: var(--doc, var(--c-secondary));
+  background: color-mix(in srgb, var(--doc, var(--c-secondary)) 15%, transparent);
 }
 .rq-doc__abrir {
-  grid-column: 1; grid-row: 1; display: inline-flex; align-items: center; gap: 9px; min-width: 0;
-  color: var(--c-text); text-decoration: none; font-size: .86rem; font-weight: 600;
+  grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0;
+  color: var(--c-text); text-decoration: none;
+}
+.rq-doc__nom {
+  font-size: .88rem; font-weight: 600; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: color .2s ease;
 }
-.rq-doc__abrir > i { color: var(--c-secondary); font-size: 1rem; flex: none; }
-.rq-doc__nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rq-doc__abrir:hover .rq-doc__nom { color: var(--c-secondary); text-decoration: underline; }
-.rq-doc__meta { grid-column: 1; grid-row: 2; color: var(--c-text-soft); font-size: .74rem; font-weight: 500; }
+.rq-doc__ext {
+  flex: none; font-size: .6rem; font-weight: 800; letter-spacing: .04em;
+  color: var(--doc, var(--c-text-soft)); opacity: .85;
+}
+.rq-doc__meta { grid-column: 2; grid-row: 2; color: var(--c-text-soft); font-size: .75rem; font-weight: 500; }
 .rq-doc__dl {
-  grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  grid-column: 3; grid-row: 1 / span 2; align-self: center;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 11px; flex: none;
   color: var(--c-text-soft); text-decoration: none;
   transition: color .2s ease, background .2s ease, box-shadow .2s ease;
 }
-.rq-doc__dl:hover { color: var(--c-secondary); background: rgba(var(--c-secondary-rgb), .1); box-shadow: 0 0 0 1.5px rgba(var(--c-secondary-rgb), .3); }
+.rq-doc__dl:hover { color: var(--c-secondary); background: rgba(var(--c-secondary-rgb), .12); box-shadow: 0 0 0 1.5px rgba(var(--c-secondary-rgb), .32); }
+.rq-doc__dl:active { transform: scale(.94); }
 
 .repos-editor { display: flex; flex-direction: column; gap: 10px; }
 .repos-filas { display: flex; flex-direction: column; gap: 8px; }
