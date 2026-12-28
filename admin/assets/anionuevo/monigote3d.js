@@ -47,7 +47,27 @@ const FRASES_CLAUDE = [
   'Ese golpe no pasó los tests.',
   'Compactando la conversación…',
   'Pensando… pensando…',
-  'Listo. Bueno, casi.'
+  'Listo. Bueno, casi.',
+  '¿Permitir este golpe? Sí / Sí, y no preguntes más / No',
+  'Interrumpido por el usuario.',
+  'Ese golpe ya consumió el 40 % de tu límite semanal.'
+];
+// Según cómo le estén pegando: muy seguido, cuando ya le queda poco y cuando ya no tiene vida
+const FRASES_CLAUDE_RAPIDO = [
+  'Error 429: demasiados golpes. Espera un ratito.',
+  'Vas muy rápido. Intenta de nuevo en unos segundos.',
+  'Estoy sobrecargado. Reintentando en 3… 2…'
+];
+const FRASES_CLAUDE_POCA = [
+  'Te queda el 10 % de tu límite semanal.',
+  'Uso alto: tu límite se reinicia a las 5 p. m.',
+  'Ya casi no me quedan tokens.'
+];
+const FRASES_CLAUDE_SIN = [
+  'Límite alcanzado. Regresa la otra semana.',
+  'Límite de uso alcanzado. Se reinicia el 1 de enero.',
+  'Sin tokens. Vuelve el próximo año.',
+  'Error 529: sobrecargado. Intenta más tarde.'
 ];
 const DICE_C = {
   gorro: '¡Mi sombrerito! Ni lo había commiteado.',
@@ -55,7 +75,7 @@ const DICE_C = {
   brazo: 'Tranquilo, sigo con un solo bracito.',
   pata: 'Me quedan tres patas y todo el contexto.',
   ko: 'Necesito compactar la conversación…',
-  muerto: 'Tienes toda la razón. Me rindo.'
+  muerto: 'Límite alcanzado. Regresa el próximo año.'
 };
 
 /* ---------- Texturas pintadas a mano (canvas) ---------- */
@@ -899,6 +919,16 @@ export function abrir(op = {}) {
     }
     return paso;
   }
+  // Qué dice la mascota al golpe: según lo seguido que le pegan y la vida que le queda
+  let golpesC = [];
+  const una = (l) => l[Math.floor(Math.random() * l.length)];
+  function fraseClaude(id) {
+    const usado = VIDA_C ? totalClaude() / VIDA_C : 0;
+    if (usado >= 1) return una(FRASES_CLAUDE_SIN);
+    if (golpesC.length >= 6 && Math.random() < 0.6) return una(FRASES_CLAUDE_RAPIDO);
+    if (usado >= 0.75 && Math.random() < 0.5) return una(FRASES_CLAUDE_POCA);
+    return Math.random() < 0.8 ? una(FRASES_CLAUDE) : frase(id);
+  }
   function ponerClaude(si) {
     if (si === hayClaude) return;
     hayClaude = si;
@@ -1184,9 +1214,10 @@ export function abrir(op = {}) {
         setTimeout(() => pum.remove(), 800);
       }
     }
+    if (aC) { const t = performance.now(); golpesC = golpesC.filter((x) => t - x < 2500); golpesC.push(t); }
     const sinEtapa = !red.compartido || !(aC ? revisarEtapaC(true) : revisarEtapa(true, donde));
-    if (sinEtapa && (Math.random() < 0.55 || (aC ? totalClaude() : totalAhora()) <= h.dano)) {
-      decir(aC ? (Math.random() < 0.75 ? FRASES_CLAUDE[Math.floor(Math.random() * FRASES_CLAUDE.length)] : frase(id)) : frase(id), donde.x, donde.y - 30);
+    if (sinEtapa && (Math.random() < (aC ? 0.7 : 0.55) || (aC ? totalClaude() : totalAhora()) <= h.dano)) {
+      decir(aC ? fraseClaude(id) : frase(id), donde.x, donde.y - 30);
     }
     if (red.compartido && (aC ? totalClaude() <= VIDA_C : totalAhora() <= VIDA)) {
       const menos = document.createElement('span');
