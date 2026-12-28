@@ -26,8 +26,18 @@
   var conCabala = html.hasAttribute('data-an-cabala-on');
   var conPiro = html.hasAttribute('data-an-pirotecnia');
   // Los archivos de la temporada van junto a este (assets/anionuevo/…)
-  var BASE = (function () { var s = document.currentScript; return s && s.src ? s.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : 'assets/'; })();
-  var FOTO = BASE + 'anionuevo/monigote.png';
+  var YO = document.currentScript;
+  var BASE = YO && YO.src ? YO.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : 'assets/';
+  // Con su fecha en la URL: el servidor deja el JS en caché un año, y sin esto
+  // el navegador seguía abriendo el monigote viejo después de cada subida
+  var versionDe = function (clave) {
+    var v = YO && YO.getAttribute('data-' + clave);
+    if (v) return '?v=' + encodeURIComponent(v);
+    var m = YO && YO.src ? YO.src.match(/[?&]v=([^&#]+)/) : null;
+    return m ? '?v=' + m[1] : '';
+  };
+  var FOTO = BASE + 'anionuevo/monigote.png' + versionDe('vfoto');
+  var MONIGOTE_3D = BASE + 'anionuevo/monigote3d.js' + versionDe('v3d');
   var NS = 'http://www.w3.org/2000/svg';
   var uid = 0;
   function leer(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -269,7 +279,7 @@
     if (dlg && dlg.open) dlg.close();
     if (abierto) return;
     abierto = true;
-    import(BASE + 'anionuevo/monigote3d.js').then(function (m) {
+    import(MONIGOTE_3D).then(function (m) {
       m.abrir({
         anio: ANIO, testamento: TESTAMENTO,
         // El rótulo de la ciudad: el logo y el nombre del panel

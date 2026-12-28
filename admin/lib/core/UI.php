@@ -140,7 +140,7 @@ if ($anTemporada['vigente']) $nvTemporada['vigente'] = false; ?>
 <?php endif; ?>
 <?php if ($anTemporada['vigente'] && is_file(__DIR__ . '/../../assets/anionuevo.css')): /* Año nuevo / año viejo (Ajustes → Identidad): serpentinas, cuenta regresiva, cábalas y el monigote */ ?>
 <link rel="stylesheet" href="<?= asset('assets/anionuevo.css') ?>">
-<script src="<?= asset('assets/anionuevo.js') ?>" defer></script>
+<script src="<?= asset('assets/anionuevo.js') ?>" data-v3d="<?= (int)(@filemtime(__DIR__ . '/../../assets/anionuevo/monigote3d.js') ?: 1) ?>" data-vfoto="<?= (int)(@filemtime(__DIR__ . '/../../assets/anionuevo/monigote.png') ?: 1) ?>" defer></script>
 <?php endif; ?>
 <?php if ($nvTemporada['vigente'] && is_file(__DIR__ . '/../../assets/navidad.css')): /* Temporada navideña (Ajustes → Identidad): adornos sutiles */ ?>
 <link rel="stylesheet" href="<?= asset('assets/navidad.css') ?>">
