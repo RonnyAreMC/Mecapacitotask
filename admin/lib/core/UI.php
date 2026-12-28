@@ -2175,6 +2175,9 @@ if (is_file(__DIR__ . '/../help/Tutoriales.php') && Auth::usuario() && !verComo(
             'pirotecnia' => $si('pirotecnia'),
             // Palo, fierro, laptop y camareta para todos (si no, van por las tareas terminadas en 7 días)
             'herr_libres' => $si('herr_libres'),
+            // La mascota de Claude Code, también de año viejo, al lado (con menos vida)
+            'claude'   => $si('claude'),
+            'vida_claude' => max(100, min(1000000, (int)($c['vida_claude'] ?? 10000))),
             // La vida del año viejo (golpes de todos que aguanta)
             'vida'     => max(100, min(1000000, (int)($c['vida'] ?? 40000))),
         ];

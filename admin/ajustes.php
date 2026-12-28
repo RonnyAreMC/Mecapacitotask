@@ -129,7 +129,7 @@ UI::cabecera(
         <dl class="nvaj__datos">
           <div><dt>Estado</dt><dd><span class="bl-est <?= $anEstado[1] ?>"><?= e($anEstado[0]) ?></span></dd></div>
           <div><dt>Fechas</dt><dd><?= e($nvFmt($anT['inicio'])) ?> → <?= e($nvFmt($anT['fin'])) ?></dd></div>
-          <div><dt>Qué lleva</dt><dd><?= e(implode(' · ', array_filter([$anT['cabala'] ? 'Cábalas' : '', $anT['monigote'] ? 'Año viejo (' . number_format((int)$anT['vida'], 0, ',', '.') . ' de vida)' : '', $anT['fuegos'] ? 'Fuegos' : '', $anT['pirotecnia'] ? 'Pirotecnia en el menú' : ''])) ?: 'Solo serpentinas y la cuenta') ?></dd></div>
+          <div><dt>Qué lleva</dt><dd><?= e(implode(' · ', array_filter([$anT['cabala'] ? 'Cábalas' : '', $anT['monigote'] ? 'Año viejo (' . number_format((int)$anT['vida'], 0, ',', '.') . ' de vida)' : '', $anT['monigote'] && $anT['claude'] ? 'Mascota de Claude Code (' . number_format((int)$anT['vida_claude'], 0, ',', '.') . ')' : '', $anT['fuegos'] ? 'Fuegos' : '', $anT['pirotecnia'] ? 'Pirotecnia en el menú' : ''])) ?: 'Solo serpentinas y la cuenta') ?></dd></div>
         </dl>
         <button type="button" class="mc-iconbtn" onclick="document.getElementById('dlg-anionuevo').showModal()" aria-label="Editar el Año nuevo" data-ds-tip="Editar el Año nuevo"><?= UI::iconoDS('editar', 18) ?></button>
       </section>
@@ -1289,6 +1289,9 @@ UI::cabecera(
       <?= UI::checkDS('monigote', $anM['monigote'], 'El monigote del año viejo', 'Un año viejo en 3D, el mismo para todos: cada quien le mete sus golpes y una tabla dice quién le ha pegado más. Se le prende fuego, lee su testamento y queda en ceniza.') ?>
       <label class="campo"><span>Vida del año viejo</span><input class="input-meca" type="number" name="vida" min="100" max="1000000" step="100" value="<?= (int)$anM['vida'] ?>" required>
         <small class="campo-ayuda">Cuánto aguanta entre todos antes de caerse. El puño quita 1; el palo 3, el fierro 6, la laptop 12 y la camareta 30. Lo que ya le quitaron se queda.</small></label>
+      <?= UI::checkDS('claude', $anM['claude'], 'La mascota de Claude Code al lado', 'Otro año viejo, chiquito y con menos vida: la mascota de Claude Code. Se le pega igual, con las mismas herramientas, y se quema junto con el otro.') ?>
+      <label class="campo"><span>Vida de la mascota de Claude Code</span><input class="input-meca" type="number" name="vida_claude" min="100" max="1000000" step="100" value="<?= (int)$anM['vida_claude'] ?>" required>
+        <small class="campo-ayuda">La suya aparte; lo que le quitan también suma en la tabla de quién le ha pegado más.</small></label>
       <?= UI::checkDS('herr_libres', $anM['herr_libres'], 'Todas las herramientas desbloqueadas', 'Palo, fierro, laptop y camareta para todos. Apagado, cada una se desbloquea con 1, 5, 10 y 20 tareas terminadas en los últimos 7 días.') ?>
       <?= UI::checkDS('pirotecnia', $anM['pirotecnia'], 'Mini pirotecnia en el menú', 'Unos fuegos chiquitos que revientan de vez en cuando detrás de los íconos del menú. Con «reducir movimiento» no salen.') ?>
       <?= UI::checkDS('fuegos', $anM['fuegos'], 'Fuegos artificiales', 'Al quemar el año viejo y al llegar la medianoche, unos segundos. Con «reducir movimiento» no salen.') ?>

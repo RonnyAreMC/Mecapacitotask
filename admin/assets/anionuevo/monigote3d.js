@@ -39,6 +39,24 @@ const FRASES_H = {
   laptop: ['¡Esa laptop tenía el único backup!', 'Ahí se fue el deploy de mañana.', 'Ctrl+Z, Ctrl+Z…'],
   camareta: ['Eso se escuchó hasta en producción.', '¿Qué? No escucho nada.']
 };
+// Lo que dice la mascota de Claude Code cuando le pegan
+const FRASES_CLAUDE = [
+  '¡Tienes toda la razón!',
+  'Déjame revisar eso…',
+  '¿Quieres que lo arregle?',
+  'Ese golpe no pasó los tests.',
+  'Compactando la conversación…',
+  'Pensando… pensando…',
+  'Listo. Bueno, casi.'
+];
+const DICE_C = {
+  gorro: '¡Mi sombrerito! Ni lo había commiteado.',
+  ojo: 'No veo bien… ¿eso era un bug o un feature?',
+  brazo: 'Tranquilo, sigo con un solo bracito.',
+  pata: 'Me quedan tres patas y todo el contexto.',
+  ko: 'Necesito compactar la conversación…',
+  muerto: 'Tienes toda la razón. Me rindo.'
+};
 
 /* ---------- Texturas pintadas a mano (canvas) ---------- */
 function lienzo(w, h, dibujar, repetir) {
@@ -403,6 +421,45 @@ function armar(anioViejo) {
   return { cuerpo, cabeza, sombrero, brazos, materiales, torso, cartelG, cuerdas, munon, copete, lentes, grieta, curita, texCara: m.cara.map };
 }
 
+/* ---------- La mascota de Claude Code, también de año viejo: un bloque naranja con sus
+   dos ojitos, los bracitos a los lados y cuatro patitas (más sombrerito y cartel) ---------- */
+function armarClaude(anioViejo) {
+  const liso = (hex, o = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.62, metalness: 0, ...o });
+  const m = {
+    piel: liso(0xD97757), ojo: liso(0x1B1B1B, { roughness: 0.4 }), cinta: liso(0x2A1A10),
+    paja: new THREE.MeshStandardMaterial({ map: texPaja(), roughness: 0.95 }),
+    cartel: new THREE.MeshStandardMaterial({ map: texCartel(anioViejo), roughness: 0.9 })
+  };
+  const caja = (w, h, d, mat, x, y, z, r = 0.04) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), mat); o.position.set(x, y, z); return o; };
+  const cuerpo = new THREE.Group();     // el pivote, en las patas
+  const patas = [-0.58, -0.3, 0.3, 0.58].map((x) => { const o = caja(0.16, 0.34, 0.2, m.piel, x, 0.17, 0, 0.03); cuerpo.add(o); return o; });
+  cuerpo.add(caja(1.5, 1.0, 0.9, m.piel, 0, 0.84, 0, 0.07));
+  const brazos = [-1, 1].map((s) => { const o = caja(0.28, 0.26, 0.42, m.piel, s * 0.88, 0.72, 0, 0.04); cuerpo.add(o); return o; });
+  const ojos = [-1, 1].map((s) => { const o = caja(0.11, 0.26, 0.05, m.ojo, s * 0.32, 1.06, 0.45, 0.015); cuerpo.add(o); return o; });
+  // Los ojos en X, para cuando se quede sin vida
+  const equis = [-1, 1].map((s) => {
+    const g = new THREE.Group();
+    g.position.set(s * 0.32, 1.06, 0.47);
+    for (const a of [0.75, -0.75]) { const t = caja(0.05, 0.3, 0.03, m.ojo, 0, 0, 0, 0.01); t.rotation.z = a; g.add(t); }
+    g.visible = false;
+    cuerpo.add(g);
+    return g;
+  });
+  const cartel = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.36), m.cartel);
+  cartel.position.set(0, 0.6, 0.462); cartel.rotation.set(-0.04, 0, -0.05);
+  cuerpo.add(cartel);
+  const sombrero = new THREE.Group();
+  sombrero.position.set(0.18, 1.35, 0); sombrero.rotation.z = -0.12;
+  sombrero.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.035, 32), m.paja));
+  const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.26, 24), m.paja); copa.position.y = 0.14; sombrero.add(copa);
+  const cinta = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.06, 24), m.cinta); cinta.position.y = 0.05; sombrero.add(cinta);
+  cuerpo.add(sombrero);
+  cuerpo.traverse((o) => { if (o.isMesh) o.userData.claude = true; });
+  const materiales = Object.values(m);
+  materiales.forEach((x) => { x.userData.color0 = x.color.clone(); });
+  return { cuerpo, patas, brazos, ojos, equis, sombrero, materiales };
+}
+
 /* ---------- La escena ---------- */
 // Es uno solo para todo el equipo: con los golpes de todos se va desarmando
 // Tiene su vida (Ajustes → Año nuevo; llega con la tabla). Con el daño de todos se le vuela el
@@ -420,6 +477,18 @@ const ETAPAS = [
   ['muerto', (v) => v]
 ];
 const etapasDe = (v) => ETAPAS.map(([id, f], i) => ({ id, en: f(v), i })).sort((a, b) => a.en - b.en || a.i - b.i);
+// La mascota de Claude Code tiene menos vida: pierde el sombrerito, se le hincha un ojo, se le cae
+// un bracito y una pata (queda chueca), K.O. y, sin vida, se va de lado con los ojos en X
+let VIDA_C = 10000;
+const ETAPAS_C = [
+  ['gorro', (v) => Math.min(30, Math.round(v * 0.05))],
+  ['ojo', (v) => Math.round(v * 0.25)],
+  ['brazo', (v) => Math.round(v * 0.4)],
+  ['pata', (v) => Math.round(v * 0.6)],
+  ['ko', (v) => Math.round(v * 0.8)],
+  ['muerto', (v) => v]
+];
+const etapasDeC = (v) => ETAPAS_C.map(([id, f], i) => ({ id, en: f(v), i })).sort((a, b) => a.en - b.en || a.i - b.i);
 // Con qué se le pega: lo que mandan (daño, tareas, si está libre) llega del panel; aquí va cómo se ve
 const HERR = {
   puno: { nombre: 'Puño', dano: 1, tareas: 0, libre: true, espera: 0, fuerza: 1 },
@@ -463,7 +532,10 @@ export function abrir(op = {}) {
     + '<button type="button" class="mc-btn mc-btn--ghost mc-btn--md an3d__cerrar"><span class="mc-btn__label">Cerrar</span></button></header>'
     + '<div class="an3d__vida" data-vida hidden role="meter" aria-label="Vida del año viejo" aria-valuemin="0">'
     + '<div class="an3d__vida-cab"><b>Vida del año viejo</b><span data-vida-n></span></div>'
-    + '<div class="an3d__vida-barra"><i class="an3d__vida-sombra"></i><i class="an3d__vida-llena"></i></div></div>'
+    + '<div class="an3d__vida-barra"><i class="an3d__vida-sombra"></i><i class="an3d__vida-llena"></i></div>'
+    + '<div class="an3d__vida-c" data-vida-c hidden role="meter" aria-label="Vida de la mascota de Claude Code" aria-valuemin="0">'
+    + '<div class="an3d__vida-cab"><b>Claude Code</b><span data-vida-cn></span></div>'
+    + '<div class="an3d__vida-barra"><i class="an3d__vida-sombra"></i><i class="an3d__vida-llena"></i></div></div></div>'
     + '<aside class="an3d__lado">'
     + '<section class="an3d__testamento" hidden><h3>Testamento del año viejo ' + VIEJO + '</h3><ol>'
     + (op.testamento || []).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></section>'
@@ -481,6 +553,10 @@ export function abrir(op = {}) {
   const vidaN = capa.querySelector('[data-vida-n]');
   const vidaLlena = capa.querySelector('.an3d__vida-llena');
   const vidaSombra = capa.querySelector('.an3d__vida-sombra');
+  const vidaC = capa.querySelector('[data-vida-c]');
+  const vidaCN = capa.querySelector('[data-vida-cn]');
+  const vidaCLlena = vidaC.querySelector('.an3d__vida-llena');
+  const vidaCSombra = vidaC.querySelector('.an3d__vida-sombra');
   const estrellas = capa.querySelector('.an3d__estrellas');
   const luna = capa.querySelector('.an3d__luna');
   const ciudad = capa.querySelector('.an3d__ciudad');
@@ -552,10 +628,25 @@ export function abrir(op = {}) {
   const tarima = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.24, 1.2, 3, 0.05), new THREE.MeshStandardMaterial({ color: 0x7A4B24, roughness: 0.85 }));
   tarima.position.y = -0.12;
   escena.add(tarima);
-  const pisoEn = (x, z) => (Math.abs(x) < 0.95 && Math.abs(z) < 0.6 ? 0.03 : -0.21);
+  let hayClaude = false;   // la mascota de Claude Code al lado (lo dice el panel con la tabla)
+  const CL_X = 2.9, CL_Z = 0.1;
+  const pisoEn = (x, z) => ((Math.abs(x) < 0.95 && Math.abs(z) < 0.6) || (hayClaude && Math.abs(x - CL_X) < 0.85 && Math.abs(z - CL_Z) < 0.55) ? 0.03 : -0.21);
 
   let mono = armar(VIEJO);
   escena.add(mono.cuerpo);
+  const clRaiz = new THREE.Group();
+  clRaiz.position.set(CL_X, 0, CL_Z);
+  clRaiz.rotation.y = -0.28;
+  clRaiz.visible = false;
+  escena.add(clRaiz);
+  const clTarima = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.24, 1.1, 3, 0.05), tarima.material);
+  clTarima.position.y = -0.12;
+  clRaiz.add(clTarima);
+  const clSombra = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6), new THREE.MeshBasicMaterial({ map: texSuelo(), transparent: true, depthWrite: false }));
+  clSombra.rotation.x = -Math.PI / 2; clSombra.position.y = -0.238;
+  clRaiz.add(clSombra);
+  let clau = armarClaude(VIEJO);
+  clRaiz.add(clau.cuerpo);
   // La ceniza (aparece al final)
   const montonG = new THREE.ConeGeometry(0.82, 0.4, 11, 4);
   {
@@ -573,6 +664,9 @@ export function abrir(op = {}) {
   ceniza.position.y = 0.2;
   ceniza.scale.setScalar(0.001);
   escena.add(ceniza);
+  const cenizaC = new THREE.Mesh(montonG, ceniza.material);   // la de la mascota (comparten el brillo de las brasas)
+  cenizaC.scale.setScalar(0.001);
+  escena.add(cenizaC);
 
   /* ---- Partículas: fuego, brasas, aserrín (Points) y humo (sprites) ---- */
   const chispaTex = texChispa();
@@ -589,7 +683,7 @@ export function abrir(op = {}) {
     for (let i = 0; i < n; i++) { pos[i * 3 + 1] = -99; vida[i] = 0; }
     return { pts, pos, col, vel, vida, dura, base, n, i: 0 };
   }
-  const fuego = sistema(quieto ? 1 : 1400, 0.62, true);
+  const fuego = sistema(quieto ? 1 : 2000, 0.62, true);
   const brasas = sistema(quieto ? 1 : 160, 0.07, true);
   const aserrin = sistema(quieto ? 1 : 260, 0.06, false);
   function emitir(s, x, y, z, vx, vy, vz, vida, r, g, b) {
@@ -684,7 +778,8 @@ export function abrir(op = {}) {
       sombreroSuelto = { vx: (Math.random() > 0.5 ? 1 : -1) * (1.2 + Math.random()), vy: 3.2, vz: 0.6, giro: 6 + Math.random() * 4, quieto: false };
     } else {
       // Ya estaba en el piso desde antes
-      mono.sombrero.position.set(1.55, pisoEn(1.55, -0.3), -0.3);
+      if (hayClaude) mono.sombrero.position.set(1.45, pisoEn(1.45, 1.05), 1.05);
+      else mono.sombrero.position.set(1.55, pisoEn(1.55, -0.3), -0.3);
       mono.sombrero.rotation.set(0, 0.5, 0);
       sombreroSuelto = { quieto: true };
     }
@@ -752,16 +847,76 @@ export function abrir(op = {}) {
     }
     return paso;
   }
+  /* ---- La mascota de Claude Code: su bamboleo, lo que se le cae y sus etapas ---- */
+  const fisC = { ax: 0, az: 0, vx: 0, vz: 0, restoX: 0, restoZ: 0, alza: 0, sq: 0, vsq: 0 };
+  let clKo = false, clMuerto = false, hundirC = 0;
+  const vistasC = new Set();
+  const sueltasC = [];   // gorro, bracito, pata: saltan y quedan en la calle
+  const PIEZAS_C = {
+    gorro: { p: new THREE.Vector3(CL_X + 0.62, -0.225, CL_Z + 1.0), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.6, 0)) },
+    brazo: { p: new THREE.Vector3(CL_X + 1.08, -0.115, CL_Z + 0.78), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, 0)) },
+    pata: { p: new THREE.Vector3(CL_X - 0.55, -0.165, CL_Z + 0.98), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, Math.PI / 2)) }
+  };
+  function soltarC(o, cual, animar) {
+    if (!o.parent || sueltasC.some((x) => x.o === o)) return;
+    clau.cuerpo.updateMatrixWorld();
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    o.getWorldPosition(p); o.getWorldQuaternion(q);
+    o.parent.remove(o);
+    escena.add(o);
+    const dest = PIEZAS_C[cual];
+    if (animar) { o.position.copy(p); o.quaternion.copy(q); sueltasC.push({ o, p0: p, q0: q, p1: dest.p, q1: dest.q, t: 0 }); }
+    else { o.position.copy(dest.p); o.quaternion.copy(dest.q); sueltasC.push({ o, t: 1 }); }
+  }
+  const vC = new THREE.Vector3();
+  function enClaude() {
+    vC.set(0, 1.45, 0); clau.cuerpo.localToWorld(vC); vC.project(camara);
+    return { x: (vC.x + 1) / 2 * capa.clientWidth + 20, y: (1 - vC.y) / 2 * capa.clientHeight - 10 };
+  }
+  function etapaC(id, animar) {
+    if (quieto) animar = false;
+    if (id === 'gorro') soltarC(clau.sombrero, 'gorro', animar);
+    else if (id === 'ojo') clau.ojos[1].scale.y = 0.35;
+    else if (id === 'brazo') soltarC(clau.brazos[1], 'brazo', animar);
+    else if (id === 'pata') { soltarC(clau.patas[0], 'pata', animar); fisC.restoZ = 0.1; if (!animar) fisC.az = 0.1; }
+    else if (id === 'ko') { clKo = true; fisC.restoX = -0.14; fisC.restoZ = -0.34; if (!animar) { fisC.ax = -0.14; fisC.az = -0.34; } }
+    else if (id === 'muerto') {
+      clKo = true; clMuerto = true; fisC.restoX = 0; fisC.restoZ = -1.5;
+      clau.ojos.forEach((o) => { o.visible = false; });
+      clau.equis.forEach((o) => { o.visible = true; });
+      if (!animar) { fisC.ax = 0; fisC.az = -1.5; fisC.alza = 0.73; }
+      medir();
+    }
+    if (animar) { const d = enClaude(); decir(DICE_C[id], d.x, d.y - 20); }
+  }
+  function revisarEtapaC(animar) {
+    if (!hayClaude) return false;
+    const total = totalClaude();
+    let paso = false;
+    for (const e of etapasDeC(VIDA_C)) {
+      if (total < e.en || vistasC.has(e.id)) continue;
+      vistasC.add(e.id); etapaC(e.id, animar); paso = true;
+    }
+    return paso;
+  }
+  function ponerClaude(si) {
+    if (si === hayClaude) return;
+    hayClaude = si;
+    clRaiz.visible = si;
+    vidaC.hidden = !si;
+    medir();
+  }
 
   /* ---- Los golpes de todos: se guardan en el panel y llega la tabla ---- */
   let vivo = true;
   // total = vida que le han quitado entre todos; pend = lo tuyo por mandar, por herramienta
-  const red = { total: 0, mios: 0, miDano: 0, pend: {}, pendG: 0, pendD: 0, camG: 0, camD: 0, enVuelo: false, compartido: true, cargado: false,
+  const red = { total: 0, totalC: 0, mios: 0, miDano: 0, pend: {}, pendC: {}, pendG: 0, pendD: 0, pendDC: 0, camG: 0, camD: 0, camDC: 0, enVuelo: false, compartido: true, cargado: false,
     vistos: new Set(), sesion: 0, sesionD: 0, tareas: 0, libres: false };
   const totalAhora = () => red.total + red.pendD + red.camD;
+  const totalClaude = () => red.totalC + red.pendDC + red.camDC;
   function pintarGolpes() {
     const g = (red.compartido ? red.mios : red.sesion) + red.pendG + red.camG;
-    const d = (red.compartido ? red.miDano : red.sesionD) + red.pendD + red.camD;
+    const d = (red.compartido ? red.miDano : red.sesionD) + red.pendD + red.camD + red.pendDC + red.camDC;
     golpesEl.innerHTML = g === 0 ? 'Aún no le pegas'
       : '<b>' + (g === 1 ? 'Llevas 1 golpe' : 'Llevas ' + miles(g) + ' golpes') + '</b>' + (d > g ? '<small>' + miles(d) + ' de daño</small>' : '');
     pintarVida();
@@ -806,20 +961,24 @@ export function abrir(op = {}) {
     const b = ev.target.closest('[data-h]');
     if (b) elegir(b.dataset.h, b);
   });
-  let tSombra = 0;
+  const tSombra = {};
+  function medidor(caja, llena, sombra, n, total, vida, k) {
+    const queda = Math.max(0, vida - total), pc = vida ? queda / vida : 0;
+    llena.style.width = (pc * 100).toFixed(2) + '%';
+    const h = Math.round(pc * 120);   // verde → amarillo → rojo
+    llena.style.background = 'linear-gradient(90deg, hsl(' + h + ' 85% 38%), hsl(' + h + ' 90% 54%))';
+    clearTimeout(tSombra[k]);
+    tSombra[k] = setTimeout(() => { sombra.style.width = (pc * 100).toFixed(2) + '%'; }, 450);   // lo que se acaba de perder
+    n.textContent = queda > 0 ? miles(queda) + ' / ' + miles(vida) : 'Sin vida' + (total > vida ? ' · ' + miles(total - vida) + ' de remate' : '');
+    caja.setAttribute('aria-valuemax', String(vida));
+    caja.setAttribute('aria-valuenow', String(queda));
+    caja.classList.toggle('is-baja', pc < 0.2);
+  }
   function pintarVida() {
     if (!red.compartido || !red.cargado) return;
-    const total = totalAhora(), queda = Math.max(0, VIDA - total), pc = VIDA ? queda / VIDA : 0;
     vidaEl.hidden = false;
-    vidaLlena.style.width = (pc * 100).toFixed(2) + '%';
-    const h = Math.round(pc * 120);   // verde → amarillo → rojo
-    vidaLlena.style.background = 'linear-gradient(90deg, hsl(' + h + ' 85% 38%), hsl(' + h + ' 90% 54%))';
-    clearTimeout(tSombra);
-    tSombra = setTimeout(() => { vidaSombra.style.width = (pc * 100).toFixed(2) + '%'; }, 450);   // lo que se acaba de perder
-    vidaN.textContent = queda > 0 ? miles(queda) + ' / ' + miles(VIDA) : 'Sin vida' + (total > VIDA ? ' · ' + miles(total - VIDA) + ' de remate' : '');
-    vidaEl.setAttribute('aria-valuemax', String(VIDA));
-    vidaEl.setAttribute('aria-valuenow', String(queda));
-    vidaEl.classList.toggle('is-baja', pc < 0.2);
+    medidor(vidaEl, vidaLlena, vidaSombra, vidaN, totalAhora(), VIDA, 'v');
+    if (hayClaude) medidor(vidaC, vidaCLlena, vidaCSombra, vidaCN, totalClaude(), VIDA_C, 'c');
   }
   function pintarTabla(j) {
     const g = j.golpes != null ? j.golpes : j.total;
@@ -842,7 +1001,10 @@ export function abrir(op = {}) {
     red.miDano = (j.yo && (j.yo.dano != null ? j.yo.dano : j.yo.golpes)) || 0;
     red.tareas = (j.yo && j.yo.tareas) || 0;
     red.libres = !!j.libres;
+    red.totalC = j.totalClaude || 0;
     if (j.vida > 0) VIDA = j.vida;
+    if (j.vidaClaude > 0) VIDA_C = j.vidaClaude;
+    if (!primera || j.claude) ponerClaude(!!j.claude);
     // Las herramientas: si se acaba de desbloquear una, que se note
     (j.herramientas || []).forEach((h) => {
       const k = HERR[h.id];
@@ -860,6 +1022,14 @@ export function abrir(op = {}) {
       if (red.vistos.has(r.k)) return;
       red.vistos.add(r.k);
       if (estado !== 'listo') return;
+      if (hayClaude && r.c > 0 && r.c * 2 >= (r.d || 0)) {
+        // Le pegó sobre todo a la mascota de Claude Code
+        const d = enClaude();
+        decir(r.n + ' le está pegando a Claude Code', d.x + (Math.random() - 0.5) * 40, d.y - 50 - Math.random() * 30, true);
+        fisC.vx -= 1 + Math.min(30, r.c) * 0.08;
+        fisC.vz += (Math.random() - 0.5) * 2;
+        return;
+      }
       const d = enCabeza();
       const con = { palo: ' le está dando con el palo', fierro: ' sacó el fierro', laptop: ' le tiró la laptop', camareta: ' le reventó una camareta' }[r.h];
       decir(con ? r.n + con : r.g >= 8 ? r.n + ' le está dando con todo' : r.n + ' le metió ' + (r.g === 1 ? 'un golpe' : r.g + ' golpes'),
@@ -870,6 +1040,7 @@ export function abrir(op = {}) {
     });
     // La primera vez llega como está (sin función); después, en vivo
     revisarEtapa(!primera && estado === 'listo');
+    revisarEtapaC(!primera && estado === 'listo');
     if (primera) medir();
     if (quieto) dibujar();
   }
@@ -879,41 +1050,47 @@ export function abrir(op = {}) {
     vidaEl.hidden = true;
     herrEl.hidden = true;
     capa.classList.remove('con-herr');
+    ponerClaude(false);
     lado.hidden = testamento.hidden;
     pintarGolpes();
     medir();
   }
   let tEnvio = 0;
-  // Saca hasta 40 golpes de lo pendiente: {"palo":3,"puno":2}
+  // Saca hasta 40 golpes de lo pendiente (entre los dos): {"palo":3,"puno":2}
   function lote() {
-    const l = {};
-    let n = 0, d = 0;
-    for (const k of Object.keys(red.pend)) {
-      const q = Math.min(red.pend[k], 40 - n);
-      if (q <= 0) continue;
-      l[k] = q; n += q; d += q * HERR[k].dano;
-      red.pend[k] -= q;
-      if (!red.pend[k]) delete red.pend[k];
+    const l = {}, lc = {};
+    let n = 0, d = 0, dc = 0;
+    for (const [pend, out, esC] of [[red.pend, l, false], [red.pendC, lc, true]]) {
+      for (const k of Object.keys(pend)) {
+        const q = Math.min(pend[k], 40 - n);
+        if (q <= 0) continue;
+        out[k] = q; n += q;
+        if (esC) dc += q * HERR[k].dano; else d += q * HERR[k].dano;
+        pend[k] -= q;
+        if (!pend[k]) delete pend[k];
+      }
     }
-    red.pendG -= n; red.pendD -= d;
-    return { l, n, d };
+    red.pendG -= n; red.pendD -= d; red.pendDC -= dc;
+    return { l, lc, n, d, dc };
   }
   function devolver(x) {
     Object.keys(x.l).forEach((k) => { red.pend[k] = (red.pend[k] || 0) + x.l[k]; });
-    red.pendG += x.n; red.pendD += x.d;
+    Object.keys(x.lc).forEach((k) => { red.pendC[k] = (red.pendC[k] || 0) + x.lc[k]; });
+    red.pendG += x.n; red.pendD += x.d; red.pendDC += x.dc;
   }
   function enviar() {
     clearTimeout(tEnvio);
     if (!red.compartido || red.enVuelo || !vivo) return;
     const x = lote();
-    red.camG = x.n; red.camD = x.d; red.enVuelo = true;
+    red.camG = x.n; red.camD = x.d; red.camDC = x.dc; red.enVuelo = true;
     const fd = new FormData();
     fd.append('accion', 'anioviejo_golpes');
     fd.append('h', JSON.stringify(x.l));
+    fd.append('hc', JSON.stringify(x.lc));
     fetch(URL_ACC, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        red.enVuelo = false; red.camG = 0; red.camD = 0;
+        red.enVuelo = false; red.camG = 0; red.camD = 0; red.camDC = 0;
         if (!j || !j.ok) {
           if (j && j.ok === false) apagarTabla(); else devolver(x);
           return;
@@ -921,7 +1098,7 @@ export function abrir(op = {}) {
         if (vivo) recibir(j);
         if (red.pendG > 0) tEnvio = setTimeout(enviar, 400);
       })
-      .catch(() => { red.enVuelo = false; red.camG = 0; red.camD = 0; devolver(x); pintarGolpes(); });
+      .catch(() => { red.enVuelo = false; red.camG = 0; red.camD = 0; red.camDC = 0; devolver(x); pintarGolpes(); });
   }
   const reloj = setInterval(() => { if (!document.hidden) enviar(); }, 4000);
   enviar();
@@ -934,6 +1111,7 @@ export function abrir(op = {}) {
     ray.setFromCamera(puntero, camara);
     const objs = [];
     mono.cuerpo.traverse((o) => { if (o.isMesh) objs.push(o); });
+    if (hayClaude && clau.cuerpo.visible) clau.cuerpo.traverse((o) => { if (o.isMesh) objs.push(o); });
     return ray.intersectObjects(objs, false)[0] || null;
   }
   const listaEn = {};   // cuándo se puede volver a usar cada herramienta
@@ -944,8 +1122,9 @@ export function abrir(op = {}) {
     listaEn[id] = ahora + HERR[id].espera;
     const r = capa.getBoundingClientRect();
     const donde = { x: ev.clientX - r.left, y: ev.clientY - r.top };
-    if (id === 'puno' || quieto) impacto(hit.point.clone(), id, donde);
-    else lanzar(id, hit.point.clone(), donde);
+    const blanco = hit.object.userData.claude ? 'claude' : 'viejo';
+    if (id === 'puno' || quieto) impacto(hit.point.clone(), id, donde, blanco);
+    else lanzar(id, hit.point.clone(), donde, blanco);
   }
   function chispazo(sis, p, n, v, vida, r, g, b) {
     for (let i = 0; i < n; i++) {
@@ -953,18 +1132,29 @@ export function abrir(op = {}) {
       emitir(sis, p.x, p.y, p.z, Math.cos(a) * Math.cos(e) * f, Math.sin(e) * f + v * 0.3, Math.sin(a) * Math.cos(e) * f, vida * (0.6 + Math.random() * 0.6), r, g, b);
     }
   }
-  function impacto(punto, id, donde) {
+  function impacto(punto, id, donde, blanco) {
     if (estado !== 'listo') return;
-    const h = HERR[id];
-    if (red.compartido) { red.pend[id] = (red.pend[id] || 0) + 1; red.pendG++; red.pendD += h.dano; } else { red.sesion++; red.sesionD += h.dano; }
+    const h = HERR[id], aC = blanco === 'claude' && hayClaude;
+    if (!red.compartido) { red.sesion++; red.sesionD += h.dano; }
+    else if (aC) { red.pendC[id] = (red.pendC[id] || 0) + 1; red.pendG++; red.pendDC += h.dano; }
+    else { red.pend[id] = (red.pend[id] || 0) + 1; red.pendG++; red.pendD += h.dano; }
     pintarGolpes();
-    const local = mono.cuerpo.worldToLocal(punto.clone());
-    const fuerza = (2.4 + Math.random() * 0.8) * h.fuerza;
-    fis.vx -= fuerza * (0.6 + Math.max(0, local.y) / ALTO_MONIGOTE);          // se va para atrás
-    fis.vz += -Math.sign(local.x || (Math.random() - 0.5)) * fuerza * Math.min(1, Math.abs(local.x) * 1.6 + 0.25);
-    fis.cvz += (Math.random() - 0.5) * 9 * h.fuerza; fis.cvx -= 4 * h.fuerza;
-    fis.vsq = -3.2;
-    cartelFis.v += (Math.random() - 0.5) * 5 * h.fuerza;
+    if (aC) {
+      // La mascota: más liviana, se va para atrás y de lado, y se aplasta un poquito
+      const local = clau.cuerpo.worldToLocal(punto.clone());
+      const fuerza = (1.6 + Math.random() * 0.6) * h.fuerza;
+      fisC.vx -= fuerza * (0.5 + Math.max(0, local.y) / 1.4);
+      fisC.vz += -Math.sign(local.x || (Math.random() - 0.5)) * fuerza * Math.min(1, Math.abs(local.x) + 0.3);
+      fisC.vsq = -3;
+    } else {
+      const local = mono.cuerpo.worldToLocal(punto.clone());
+      const fuerza = (2.4 + Math.random() * 0.8) * h.fuerza;
+      fis.vx -= fuerza * (0.6 + Math.max(0, local.y) / ALTO_MONIGOTE);          // se va para atrás
+      fis.vz += -Math.sign(local.x || (Math.random() - 0.5)) * fuerza * Math.min(1, Math.abs(local.x) * 1.6 + 0.25);
+      fis.cvz += (Math.random() - 0.5) * 9 * h.fuerza; fis.cvx -= 4 * h.fuerza;
+      fis.vsq = -3.2;
+      cartelFis.v += (Math.random() - 0.5) * 5 * h.fuerza;
+    }
     // Aserrín desde donde le pegaron (y algo del muñón, si ya no tiene el brazo)
     const n = { puno: 36, palo: 44, fierro: 40, laptop: 50, camareta: 90 }[id];
     for (let i = 0; i < n; i++) {
@@ -973,7 +1163,7 @@ export function abrir(op = {}) {
         (Math.random() - 0.5) * 2.4 * v, (0.6 + Math.random() * 1.8) * v, (0.6 + Math.random() * 1.4) * v, 1.4 + Math.random() * 0.8,
         0.83 + Math.random() * 0.1, 0.65 + Math.random() * 0.1, 0.32);
     }
-    if (brazoSuelto && Math.random() < 0.6) {
+    if (!aC && brazoSuelto && Math.random() < 0.6) {
       tmp.set(-0.66, 1.86, 0); mono.cuerpo.localToWorld(tmp);
       for (let i = 0; i < 10; i++) emitir(aserrin, tmp.x, tmp.y, tmp.z, -0.6 - Math.random(), 0.4 + Math.random(), (Math.random() - 0.5) * 0.8, 1.2, 0.86, 0.7, 0.3);
     }
@@ -994,9 +1184,11 @@ export function abrir(op = {}) {
         setTimeout(() => pum.remove(), 800);
       }
     }
-    const sinEtapa = red.compartido ? !revisarEtapa(true, donde) : true;
-    if (sinEtapa && (totalAhora() <= h.dano || Math.random() < 0.55)) decir(frase(id), donde.x, donde.y - 30);
-    if (red.compartido && totalAhora() <= VIDA) {
+    const sinEtapa = !red.compartido || !(aC ? revisarEtapaC(true) : revisarEtapa(true, donde));
+    if (sinEtapa && (Math.random() < 0.55 || (aC ? totalClaude() : totalAhora()) <= h.dano)) {
+      decir(aC ? (Math.random() < 0.75 ? FRASES_CLAUDE[Math.floor(Math.random() * FRASES_CLAUDE.length)] : frase(id)) : frase(id), donde.x, donde.y - 30);
+    }
+    if (red.compartido && (aC ? totalClaude() <= VIDA_C : totalAhora() <= VIDA)) {
       const menos = document.createElement('span');
       menos.className = 'an3d__menos an3d__menos--' + id;
       menos.textContent = '−' + h.dano;
@@ -1067,7 +1259,7 @@ export function abrir(op = {}) {
       // Todas ocupadas: la más vieja termina ya
       o = pool[0];
       const i = enAire.findIndex((a) => a.o === o);
-      if (i >= 0) { const a = enAire[i]; if (!a.pego) { a.pego = true; impacto(a.punto, a.id, a.donde); } enAire.splice(i, 1); }
+      if (i >= 0) { const a = enAire[i]; if (!a.pego) { a.pego = true; impacto(a.punto, a.id, a.donde, a.blanco); } enAire.splice(i, 1); }
       pool.push(pool.shift());
     }
     o.userData.usando = true;
@@ -1079,11 +1271,11 @@ export function abrir(op = {}) {
     a.o.visible = false; a.o.userData.usando = false;
   }
   const curva = (a, b, c, t, out) => out.set(0, 0, 0).addScaledVector(a, (1 - t) * (1 - t)).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t);
-  function lanzar(id, punto, donde) {
+  function lanzar(id, punto, donde, blanco) {
     const o = pieza(id);
     const haciaCam = new THREE.Vector3().copy(camara.position).sub(punto); haciaCam.y = 0; haciaCam.normalize();
     const derecha = new THREE.Vector3(haciaCam.z, 0, -haciaCam.x);
-    const a = { id, o, t: 0, punto, donde, pego: false };
+    const a = { id, o, t: 0, punto, donde, blanco, pego: false };
     if (id === 'palo' || id === 'fierro') {
       // Desde arriba y a tu derecha, de un solo trancazo
       const L = id === 'palo' ? 1.5 : 1.35;
@@ -1158,7 +1350,7 @@ export function abrir(op = {}) {
         a.pego = true;
         if (a.id === 'camareta') a.o.visible = false;
         if (a.id === 'laptop') { const p = a.o.userData.pantalla; pintarPantalla(p.c, true); p.t.needsUpdate = true; }
-        impacto(a.punto, a.id, a.donde);
+        impacto(a.punto, a.id, a.donde, a.blanco);
       }
       if (a.t >= a.dura) { soltarPieza(a); enAire.splice(i, 1); }
     }
@@ -1198,6 +1390,11 @@ export function abrir(op = {}) {
     mono.cuerpo.updateMatrixWorld();
     tmp.set(0, 1.3, 0); mono.cuerpo.localToWorld(tmp);
     ceniza.position.set(tmp.x, pisoEn(tmp.x, tmp.z) + 0.17, tmp.z);
+    if (hayClaude) {
+      clau.cuerpo.updateMatrixWorld();
+      tmp.set(0, 0.8, 0); clau.cuerpo.localToWorld(tmp);
+      cenizaC.position.set(tmp.x, pisoEn(tmp.x, tmp.z) + 0.1, tmp.z);
+    }
     medir();
     const items = testamento.querySelectorAll('li');
     items.forEach((li, i) => setTimeout(() => li.classList.add('is-v'), quieto ? 0 : 700 + i * 900));
@@ -1209,6 +1406,7 @@ export function abrir(op = {}) {
     mono.cuerpo.visible = false;
     if (sombreroSuelto) mono.sombrero.visible = false;
     if (brazoSuelto) brazoSuelto.o.visible = false;
+    if (hayClaude) { clau.cuerpo.visible = false; sueltasC.forEach((x) => { x.o.visible = false; }); cenizaC.scale.setScalar(0.65); }
     ceniza.scale.setScalar(1);
     ceniza.material.emissiveIntensity = 0.6;
     final();
@@ -1228,6 +1426,16 @@ export function abrir(op = {}) {
     liberar(mono.cuerpo); if (sombreroSuelto) liberar(mono.sombrero);
     mono = armar(VIEJO);
     escena.add(mono.cuerpo);
+    // La mascota también, como la dejaron
+    clRaiz.remove(clau.cuerpo); liberar(clau.cuerpo);
+    sueltasC.forEach((x) => { escena.remove(x.o); liberar(x.o); });
+    sueltasC.length = 0;
+    clau = armarClaude(VIEJO);
+    clRaiz.add(clau.cuerpo);
+    Object.assign(fisC, { ax: 0, az: 0, vx: 0, vz: 0, restoX: 0, restoZ: 0, alza: 0, sq: 0, vsq: 0 });
+    clKo = false; clMuerto = false; hundirC = 0;
+    vistasC.clear();
+    cenizaC.scale.setScalar(0.001);
     Object.assign(fis, { ax: 0, az: 0, vx: 0, vz: 0, restoX: 0, restoZ: 0, cx: 0, cz: 0, cvx: 0, cvz: 0, cabezaResto: 0, sq: 0, vsq: 0, alza: 0 });
     sombreroSuelto = null; ko = false; muerto = false; hundir = 0; estado = 'listo'; tFuego = 0;
     Object.assign(cartelFis, { a: 0.06, v: 0, meta: 0.06 });
@@ -1235,6 +1443,7 @@ export function abrir(op = {}) {
     // Vuelve como lo dejaron los golpes de todos
     vistas.clear();
     revisarEtapa(false);
+    revisarEtapaC(false);
     capa.classList.remove('is-ardiendo');
     ceniza.scale.setScalar(0.001); ceniza.material.emissiveIntensity = 0;
     fuegoLuz.intensity = 0;
@@ -1300,6 +1509,26 @@ export function abrir(op = {}) {
       }
     }
     moverHerramientas(dt);
+    // La mascota de Claude Code
+    if (hayClaude) {
+      const kc = clKo ? 24 : 34;
+      fisC.vx += (-kc * (fisC.ax - fisC.restoX) - 4.6 * fisC.vx) * dt; fisC.ax += fisC.vx * dt;
+      fisC.vz += (-kc * (fisC.az - fisC.restoZ) - 4.6 * fisC.vz) * dt; fisC.az += fisC.vz * dt;
+      if (fisC.az < -1.54) { fisC.az = -1.54; fisC.vz *= -0.3; }   // de lado: la tarima no lo deja pasar
+      fisC.alza += ((clMuerto ? 0.73 : 0) - fisC.alza) * Math.min(1, dt * 6);
+      fisC.vsq += (-140 * fisC.sq - 10 * fisC.vsq) * dt; fisC.sq += fisC.vsq * dt;
+      clau.cuerpo.rotation.set(fisC.ax, 0, fisC.az);
+      clau.cuerpo.position.y = fisC.alza - hundirC;
+      clau.cuerpo.scale.set(1 - fisC.sq * 0.4, 1 + fisC.sq, 1 - fisC.sq * 0.4);
+      sueltasC.forEach((x) => {
+        if (x.t >= 1) return;
+        x.t = Math.min(1, x.t + dt / 0.75);
+        x.o.position.lerpVectors(x.p0, x.p1, x.t);
+        x.o.position.y += Math.sin(Math.min(1, x.t / 0.82) * Math.PI) * 0.6 + (x.t > 0.82 ? Math.sin((x.t - 0.82) / 0.18 * Math.PI) * 0.08 : 0);
+        x.o.quaternion.slerpQuaternions(x.q0, x.q1, Math.min(1, x.t * 1.2));
+        if (x.t >= 1) { x.o.position.copy(x.p1); x.o.quaternion.copy(x.q1); }
+      });
+    }
     // El sombrero que salió volando
     if (sombreroSuelto && !sombreroSuelto.quieto) {
       const s = sombreroSuelto, o = mono.sombrero;
@@ -1356,6 +1585,31 @@ export function abrir(op = {}) {
         ceniza.material.emissiveIntensity = 0.9 * d;
       }
       if (tFuego > 7.8 && mono.cuerpo.visible) mono.cuerpo.visible = false;
+      // La mascota arde al mismo tiempo
+      if (hayClaude && clau.cuerpo.visible) {
+        clau.cuerpo.updateMatrixWorld();
+        const altoC = Math.min(1.45, tFuego * 0.6);
+        for (let i = 0, nc = Math.floor(n * 0.45); i < nc; i++) {
+          const y = 0.1 + Math.random() * Math.max(0.2, altoC), a = Math.random() * Math.PI * 2, r = 0.6 + Math.random() * 0.5;
+          tmp.set(Math.cos(a) * 0.8 * r, y, Math.sin(a) * 0.5 * r); clau.cuerpo.localToWorld(tmp);
+          eje.set(0, y, 0); clau.cuerpo.localToWorld(eje);
+          emitir(fuego, tmp.x, tmp.y + 0.05, tmp.z, (eje.x - tmp.x) * 0.9 + (Math.random() - 0.5) * 0.2, 0.9 + Math.random() * 1.1, (eje.z - tmp.z) * 0.9 + (Math.random() - 0.5) * 0.2,
+            0.3 + Math.random() * 0.4, 0.95, 0.42 + Math.random() * 0.28, 0.08);
+        }
+        clau.materiales.forEach((mt) => {
+          mt.color.copy(mt.userData.color0).lerp(negro, carbon * 0.92);
+          mt.emissive.setRGB(0.6 * fuerza, 0.22 * fuerza, 0.02 * fuerza);
+          mt.emissiveIntensity = 0.25 + Math.random() * 0.15;
+        });
+        sueltasC.forEach((x) => { x.o.visible = tFuego < 6; });
+        if (tFuego > 6.2) {
+          const d = Math.min(1, (tFuego - 6.2) / 1.6);
+          clau.cuerpo.scale.set(1 + d * 0.15, Math.max(0.02, 1 - d), 1 + d * 0.15);
+          hundirC = d * 0.05;
+          cenizaC.scale.setScalar(Math.max(0.001, d * 0.65));
+        }
+        if (tFuego > 7.8) clau.cuerpo.visible = false;
+      }
       if (tFuego > 9.6) { estado = 'ceniza'; fuegoLuz.intensity = 0; final(); }
     } else if (estado === 'ceniza') {
       ceniza.material.emissiveIntensity = 0.35 + Math.sin(performance.now() / 380) * 0.15;   // las brasas respiran
@@ -1423,7 +1677,10 @@ export function abrir(op = {}) {
     const libreW = Math.max(120, der - izq), libreH = Math.max(160, abajo - arriba);
     libre.izq = izq; libre.der = der; libre.arriba = arriba;
     // Lo que hay que encuadrar, con aire: parado (alto 3.7) o tirado (largo, con el sombrero al lado)
-    const caja = muerto ? { cx: -0.7, cy: 0.42, w: 5.9, h: 1.9 } : { cx: 0, cy: 1.58, w: 2.2, h: 3.7 };
+    // (con la mascota al lado, la caja se estira hasta ella)
+    const b = muerto ? { x0: -3.65, x1: 2.25, y0: -0.53, y1: 1.37 } : { x0: -1.1, x1: 1.1, y0: -0.27, y1: 3.43 };
+    if (hayClaude) { b.x1 = Math.max(b.x1, clMuerto ? 4.5 : 4.0); b.y1 = Math.max(b.y1, 1.95); }
+    const caja = { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 };
     const visH = Math.max(4.6, caja.h * H / (0.8 * libreH), caja.w * H / (0.8 * libreW));
     const dist = visH / (2 * TAN);
     const cx = (izq + der) / 2, cy = (arriba + abajo) / 2;
@@ -1592,7 +1849,9 @@ export function abrir(op = {}) {
     if (red.compartido && red.pendG > 0 && navigator.sendBeacon) {
       const fd = new FormData();
       fd.append('accion', 'anioviejo_golpes');
-      fd.append('h', JSON.stringify(lote().l));
+      const x = lote();
+      fd.append('h', JSON.stringify(x.l));
+      fd.append('hc', JSON.stringify(x.lc));
       navigator.sendBeacon(URL_ACC, fd);
     }
     window.removeEventListener('resize', medir);

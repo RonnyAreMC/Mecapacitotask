@@ -200,6 +200,10 @@ html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface
 .an3d__vida.is-baja .an3d__vida-cab span { color: #FCA5A5; }
 .an3d__vida-barra { position: relative; height: 14px; overflow: hidden; border-radius: 999px; background: rgb(255 255 255 / .1); box-shadow: inset 0 1px 2px rgb(0 0 0 / .45); }
 .an3d__vida-barra i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: inherit; }
+/* La de la mascota de Claude Code, debajo y más delgada */
+.an3d__vida-c { margin-top: 9px; }
+.an3d__vida-c .an3d__vida-cab b { color: #F2A27F; }
+.an3d__vida-c .an3d__vida-barra { height: 9px; }
 .an3d__vida-sombra { background: rgb(255 255 255 / .5); transition: width .6s ease; }
 .an3d__vida-llena { background: #22C55E; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18), inset 0 2px 0 rgb(255 255 255 / .25); transition: width .18s ease-out; }
 /* El «−1» de cada golpe */
