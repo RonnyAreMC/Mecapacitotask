@@ -56,6 +56,13 @@ html.is-anionuevo[data-an-cabala] ::selection { background: color-mix(in srgb, v
 .an-globos { display: inline-block; height: 1.25em; margin-left: .35em; vertical-align: -.15em; pointer-events: none; }
 .an-globos svg { display: block; width: auto; height: 100%; overflow: visible; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .16)); }
 
+/* ---------- La diadema «2027» sobre el logo del menú (anionuevo.js) ---------- */
+.an-logo { position: relative; display: inline-flex; flex: none; }
+.an-diadema { position: absolute; left: -12%; top: -45%; z-index: 1; width: 124%; pointer-events: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .18)); }
+.an-diadema svg { display: block; width: 100%; height: auto; overflow: visible; }
+@media (max-width: 900px) { .an-diadema { left: -6%; top: -30%; width: 112%; } }   /* en la barra del celular no hay espacio arriba */
+@media print { .an-diadema { display: none; } }
+
 /* ---------- El gorrito de fiesta en tu foto (arriba a la derecha) ---------- */
 html.is-anionuevo .ds-cuenta__btn { position: relative; overflow: visible; }
 .an-gorro { position: absolute; top: -9px; left: -5px; z-index: 2; width: 18px; height: 23px; pointer-events: none; transform: rotate(-22deg); filter: drop-shadow(0 2px 2px rgb(0 0 0 / .2)); }

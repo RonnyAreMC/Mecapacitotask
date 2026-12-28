@@ -7,7 +7,8 @@
      · El año viejo en 3D (anionuevo/monigote3d.js, se carga al abrirlo): uno
        solo para todos, con la tabla de quién le ha pegado más; se le prende
        fuego, lee su testamento y queda en ceniza. Sin WebGL, la quema en 2D.
-     · Globos «2027» junto al título, gorrito de fiesta en tu foto y una mini
+     · Globos «2027» junto al título, diadema «2027» en el logo del menú,
+       gorrito de fiesta en tu foto y una mini
        pirotecnia detrás de los íconos del menú.
      · Fuegos artificiales unos segundos al quemarlo y a la medianoche.
    Si algo falla aquí, la página sigue igual. Con «reducir movimiento» no hay
@@ -498,6 +499,41 @@
     })();
   }
 
+  /* ---------- La diadema «2027» sobre el logo del menú ---------- */
+  function diadema() {
+    var img = document.querySelector('.sidebar .sidebar-brand img.sidebar-logo');
+    if (!img || (img.parentElement && img.parentElement.classList.contains('an-logo'))) return;
+    var envoltura = document.createElement('span');
+    envoltura.className = 'an-logo';
+    img.parentNode.insertBefore(envoltura, img);
+    envoltura.appendChild(img);
+    var id = 'anD' + (++uid);
+    // Los números van parados sobre la vincha, cada uno en su resortito y abiertos como abanico
+    var puestos = [[15.8, 26.6, -22], [26.6, 23.4, -8], [37.4, 23.4, 8], [48.2, 26.6, 22]];
+    var numeros = '';
+    String(ANIO).split('').slice(0, 4).forEach(function (d, i) {
+      var p = puestos[i];
+      numeros += '<g transform="translate(' + p[0] + ' ' + p[1] + ') rotate(' + p[2] + ')">'
+        + '<path d="M0 0l-1.3-1 2.6-1-2.6-1 1.3-1" fill="none" stroke="var(--an-t, #8A6D12)" stroke-width=".7" stroke-linejoin="round"/>'
+        + '<text x="0" y="-4.6" text-anchor="middle" fill="url(#' + id + 'n)" stroke="var(--an-t, #8A6D12)" stroke-width=".8" paint-order="stroke"'
+        + ' font-size="16" font-weight="900" font-family="Arial Rounded MT Bold, Nunito, Segoe UI, system-ui, sans-serif">' + d + '</text></g>';
+    });
+    var brillo = function (x, y, r) {
+      return '<path d="M' + x + ' ' + (y - r) + 'q.5 ' + (r - .5) + ' ' + r + ' ' + r + 'q-' + (r - .5) + ' .5-' + r + ' ' + r + 'q-.5-' + (r - .5) + '-' + r + '-' + r + 'q' + (r - .5) + '-.5 ' + r + '-' + r + 'z" fill="#FFF7D6" stroke="var(--an-t, #8A6D12)" stroke-width=".4"/>';
+    };
+    var s = document.createElement('span');
+    s.className = 'an-diadema';
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<svg xmlns="' + NS + '" viewBox="0 0 64 36" focusable="false"><defs>'
+      + '<linearGradient id="' + id + 'n" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" style="stop-color:#FFFBEB"/><stop offset=".35" style="stop-color:var(--an-c)"/>'
+      + '<stop offset=".55" style="stop-color:color-mix(in srgb, var(--an-c) 45%, #fff)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--an-c) 70%, #000)"/></linearGradient>'
+      + '<linearGradient id="' + id + 'v" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A6D12"/><stop offset=".5" stop-color="#F1D27A"/><stop offset="1" stop-color="#8A6D12"/></linearGradient></defs>'
+      + '<path d="M5 33Q32 13 59 33" fill="none" stroke="url(#' + id + 'v)" stroke-width="3.2" stroke-linecap="round"/>'
+      + '<path d="M6 32.4Q32 13 58 32.4" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round" stroke-dasharray=".4 2.6" opacity=".85"/>'
+      + numeros + brillo(6.5, 15, 2.6) + brillo(58.5, 13, 2.2) + brillo(32, 4.2, 2) + '</svg>';
+    envoltura.appendChild(s);
+  }
+
   /* ---------- La medianoche: fuegos y «¡Feliz año!» (si el panel está abierto), y la primera vez del año ---------- */
   function medianoche() {
     var falta = MEDIANOCHE - Date.now();
@@ -520,6 +556,7 @@
     try { ponerMonigote(); } catch (e) { /* sin monigote */ }
     try { globos(); } catch (e) { /* sin globos */ }
     try { gorro(); } catch (e) { /* sin gorrito */ }
+    try { diadema(); } catch (e) { /* sin diadema */ }
     try { pirotecnia(); } catch (e) { /* sin pirotecnia */ }
     try { medianoche(); } catch (e) { /* sin fiesta */ }
     var t;
