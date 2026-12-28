@@ -2867,9 +2867,15 @@ switch ($accion) {
                 $rechCorreo[] = 'los adjuntos del correo (' . $e->getMessage() . ')';
             }
         }
+        $yoCrea = (int)(Auth::usuario()['id'] ?? 0);
         $req = $reqRepo->crear($_POST + [
-            'creado_por' => (int)(Auth::usuario()['id'] ?? 0),
-            'adjuntos'   => array_merge(guardarAdjuntos('adjuntos'), $adjCorreo),
+            'creado_por' => $yoCrea,
+            // Se guarda quién subió/vinculó cada documento y cuándo, para mostrarlo
+            // en la sección Documentos (los subidos luego ya lo traen; con esto
+            // también los de la creación).
+            'adjuntos'   => array_map(
+                fn($a) => $a + ['subido' => date('Y-m-d H:i'), 'por' => $yoCrea],
+                array_merge(guardarAdjuntos('adjuntos'), $adjCorreo)),
         ]);
         if ($propReq) {
             $reqRepo->actualizar((int)$req['id'], ['origen_correo' => ReqCorreo::origen($propReq)]);
@@ -3105,7 +3111,9 @@ switch ($accion) {
         // Sumar documentos a un requerimiento en CUALQUIER momento, también
         // después de terminado (Kevin, 14-12: «me faltaron archivos y no podía
         // adjuntar tras marcarlo terminado»). Lo hace quien lo gestiona o lo tiene
-        // asignado; el supervisor solo mira. No cambia el estado ni avisa a nadie.
+        // asignado; el supervisor solo mira. No cambia el estado. Sí avisa: a la
+        // otra parte le llega una notificación (campana) de que hay documentos
+        // nuevos, para no tener que entrar a revisar.
         $reqRepo = new RequerimientoRepo();
         $req = $reqRepo->buscar((int)($_POST['id'] ?? 0));
         $volverAdj = volverAqui('requerimientos.php');
@@ -3127,6 +3135,17 @@ switch ($accion) {
             'adjuntos' => array_merge(array_values((array)($req['adjuntos'] ?? [])), $nuevosAdj),
         ]);
         $reqRepo->anotar((int)$req['id'], $yoAdj, 'Agregó ' . count($nuevosAdj) . ' documento' . (count($nuevosAdj) === 1 ? '' : 's') . '.');
+        // Aviso a la otra parte: si lo subió un responsable, al que lo asignó
+        // (creado_por); si lo subió quien lo asignó, a los responsables.
+        $paraAdj = $esCreadorAdj ? RequerimientoRepo::asignadosDe($req) : [(int)($req['creado_por'] ?? 0)];
+        $paraAdj = array_values(array_unique(array_filter($paraAdj, fn($m) => (int)$m > 0 && (int)$m !== $yoAdj)));
+        if ($paraAdj) {
+            $quienAdj = explode(' ', trim((string)(Auth::usuario()['nombre'] ?? 'Alguien')))[0];
+            avisoPanel($paraAdj, 'requerimiento',
+                $quienAdj . ' agregó ' . (count($nuevosAdj) === 1 ? 'un documento' : count($nuevosAdj) . ' documentos'),
+                '«' . ($req['titulo'] ?? '') . '»',
+                'requerimiento.php?id=' . (int)$req['id'] . '#documentos');
+        }
         [$msgAdj, $tipoAdj] = avisoAdjuntos($rechAdj, 'Se ' . (count($nuevosAdj) === 1 ? 'agregó 1 documento' : 'agregaron ' . count($nuevosAdj) . ' documentos') . ' a «' . ($req['titulo'] ?? '') . '».', 'success');
         redirigir($volverAdj, $msgAdj, $tipoAdj);
 
@@ -3181,6 +3200,11 @@ switch ($accion) {
         $destinosObs = $laQueRespondeObs
             ? [$laQueRespondeObs['autor']]
             : RequerimientoRepo::asignadosDe($req);
+        // Quien ASIGNÓ/registró el requerimiento se entera SIEMPRE de cada
+        // comentario (lo pidió Soporte: cuando el responsable comenta o adjunta,
+        // el solicitante no recibía nada y tenía que entrar a cada rato a mirar).
+        // Si es quien escribe, el filtro de abajo lo saca solo.
+        $destinosObs[] = (int)($req['creado_por'] ?? 0);
         foreach ($destinosObs as $midObs) {
             if ($midObs <= 0 || $midObs === $yoObs || isset($paraObs[$midObs])) continue;
             if ($mObs = $miembros->buscar($midObs)) $paraObs[$midObs] = $mObs;

@@ -295,15 +295,32 @@ $regresar = '<a class="rs-boton rs-boton--icono" href="' . e($listaUrl) . '" ari
     </section>
 
     <?php if ($adjuntos || $puedeAdjuntar): ?>
-    <section class="rq-card">
+    <section class="rq-card" id="documentos">
       <h2 class="rq-card__tit">Documentos<?= $adjuntos ? ' <span class="tabla-count">' . count($adjuntos) . '</span>' : '' ?></h2>
       <?php if ($adjuntos): ?>
-      <div class="dt-adjuntos rq-docs">
-        <?php foreach ($adjuntos as $a): $ext = strtolower((string)($a['ext'] ?? pathinfo((string)($a['nombre'] ?? ''), PATHINFO_EXTENSION))); ?>
-        <a class="adj-chip" href="<?= e((string)($a['ruta'] ?? '')) ?>" target="_blank" rel="noopener" title="Abrir <?= e((string)($a['nombre'] ?? '')) ?>">
-          <i class="fa-solid <?= $icoAdj($ext) ?>"></i><span><?= e((string)($a['nombre'] ?? 'Documento')) ?></span></a>
+      <ul class="rq-docs2">
+        <?php foreach ($adjuntos as $a):
+          $ext  = strtolower((string)($a['ext'] ?? pathinfo((string)($a['nombre'] ?? ''), PATHINFO_EXTENSION)));
+          $ruta = (string)($a['ruta'] ?? '');
+          $nom  = (string)($a['nombre'] ?? 'Documento');
+          // Quién lo subió/vinculó y cuándo: los subidos después lo traen; los de
+          // antes (sin «por») se atribuyen a quien registró el requerimiento.
+          $quienDoc  = (int)($a['por'] ?? 0) ?: (int)($req['creado_por'] ?? 0);
+          $cuandoDoc = substr((string)($a['subido'] ?? ($req['creado'] ?? '')), 0, 16);
+        ?>
+        <li class="rq-doc">
+          <a class="rq-doc__abrir" href="<?= e($ruta) ?>" target="_blank" rel="noopener" title="Abrir «<?= e($nom) ?>»">
+            <i class="fa-solid <?= $icoAdj($ext) ?>" aria-hidden="true"></i>
+            <span class="rq-doc__nom"><?= e($nom) ?></span>
+          </a>
+          <span class="rq-doc__meta"><?= $quienDoc ? 'Subió ' . e(explode(' ', trim($nombreDe($quienDoc)))[0]) : 'Subido' ?><?= $cuandoDoc !== '' ? ' · ' . e($cuandoDoc) : '' ?></span>
+          <?php if ($ruta !== ''): ?>
+          <a class="rq-doc__dl" href="<?= e($ruta) ?>" download="<?= e($nom) ?>" aria-label="Descargar «<?= e($nom) ?>»" data-ds-tip="Descargar">
+            <i class="fa-solid fa-download" aria-hidden="true"></i></a>
+          <?php endif; ?>
+        </li>
         <?php endforeach; ?>
-      </div>
+      </ul>
       <?php elseif ($puedeAdjuntar): ?>
       <p class="rq-vacio">Todavía no hay documentos. Agrega los que falten; se puede incluso después de terminado.</p>
       <?php endif; ?>
