@@ -2173,6 +2173,8 @@ if (is_file(__DIR__ . '/../help/Tutoriales.php') && Auth::usuario() && !verComo(
             'monigote' => $si('monigote'),
             'cabala'   => $si('cabala'),
             'pirotecnia' => $si('pirotecnia'),
+            // Palo, fierro, laptop y camareta para todos (si no, van por las tareas terminadas en 7 días)
+            'herr_libres' => $si('herr_libres'),
             // La vida del año viejo (golpes de todos que aguanta)
             'vida'     => max(100, min(1000000, (int)($c['vida'] ?? 40000))),
         ];

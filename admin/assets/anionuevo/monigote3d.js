@@ -459,7 +459,7 @@ export function abrir(op = {}) {
     + '<canvas class="an3d__lienzo" aria-label="El monigote del año viejo: tócalo para pegarle"></canvas>'
     + '<div class="an3d__burbujas" aria-live="polite"></div>'
     + '<header class="an3d__cab"><div><h2>El año viejo ' + VIEJO + '</h2>'
-    + '<p>Uno solo para todo el equipo: tócalo para pegarle o arrástralo para girarlo. Tus tareas terminadas en la semana desbloquean con qué darle más duro.</p></div>'
+    + '<p>Uno solo para todo el equipo: tócalo para pegarle o arrástralo para girarlo. Abajo eliges con qué darle.</p></div>'
     + '<button type="button" class="mc-btn mc-btn--ghost mc-btn--md an3d__cerrar"><span class="mc-btn__label">Cerrar</span></button></header>'
     + '<div class="an3d__vida" data-vida hidden role="meter" aria-label="Vida del año viejo" aria-valuemin="0">'
     + '<div class="an3d__vida-cab"><b>Vida del año viejo</b><span data-vida-n></span></div>'
@@ -757,7 +757,7 @@ export function abrir(op = {}) {
   let vivo = true;
   // total = vida que le han quitado entre todos; pend = lo tuyo por mandar, por herramienta
   const red = { total: 0, mios: 0, miDano: 0, pend: {}, pendG: 0, pendD: 0, camG: 0, camD: 0, enVuelo: false, compartido: true, cargado: false,
-    vistos: new Set(), sesion: 0, sesionD: 0, tareas: 0 };
+    vistos: new Set(), sesion: 0, sesionD: 0, tareas: 0, libres: false };
   const totalAhora = () => red.total + red.pendD + red.camD;
   function pintarGolpes() {
     const g = (red.compartido ? red.mios : red.sesion) + red.pendG + red.camG;
@@ -777,10 +777,10 @@ export function abrir(op = {}) {
     capa.classList.toggle('con-herr', !herrEl.hidden);
     const id = usable();
     golpesIco.innerHTML = id === 'puno' ? icoPuno : ICONO[id].replace('width="20" height="20"', 'width="16" height="16"');
-    const firma = red.tareas + '|' + id + '|' + Object.keys(HERR).map((k) => HERR[k].libre ? 1 : 0).join('');
+    const firma = red.libres + '|' + red.tareas + '|' + id + '|' + Object.keys(HERR).map((k) => HERR[k].libre ? 1 : 0).join('');
     if (firma === herrFirma) return;
     herrFirma = firma;
-    herrCab.textContent = red.tareas === 1 ? '1 tarea terminada en 7 días' : miles(red.tareas) + ' tareas terminadas en 7 días';
+    herrCab.textContent = red.libres ? 'Todo desbloqueado' : red.tareas === 1 ? '1 tarea terminada en 7 días' : miles(red.tareas) + ' tareas terminadas en 7 días';
     herrLista.innerHTML = Object.keys(HERR).map((k, i) => {
       const h = HERR[k], sel = k === id, f = faltan(k);
       const titulo = h.libre ? h.nombre + ': le quita ' + h.dano + ' de vida por golpe (tecla ' + (i + 1) + ')'
@@ -841,6 +841,7 @@ export function abrir(op = {}) {
     red.mios = (j.yo && j.yo.golpes) || 0;
     red.miDano = (j.yo && (j.yo.dano != null ? j.yo.dano : j.yo.golpes)) || 0;
     red.tareas = (j.yo && j.yo.tareas) || 0;
+    red.libres = !!j.libres;
     if (j.vida > 0) VIDA = j.vida;
     // Las herramientas: si se acaba de desbloquear una, que se note
     (j.herramientas || []).forEach((h) => {

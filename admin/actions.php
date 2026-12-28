@@ -3963,7 +3963,7 @@ switch ($accion) {
         $anOtra = $anActiva ? ['navidad' => ['activa' => false] + (array)(Config::get('navidad') ?? [])] : [];
         Config::guardar(['anio_nuevo' => ['activa' => $anActiva, 'inicio' => $anIni, 'fin' => $anFin, 'fuegos' => !empty($_POST['fuegos']),
             'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala']), 'pirotecnia' => !empty($_POST['pirotecnia']),
-            'vida' => max(100, min(1000000, (int)($_POST['vida'] ?? 40000)))]] + $anOtra);
+            'herr_libres' => !empty($_POST['herr_libres']), 'vida' => max(100, min(1000000, (int)($_POST['vida'] ?? 40000)))]] + $anOtra);
         $anFmt = fn(string $f) => (int)date('j', strtotime($f)) . ' ' . ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][(int)date('n', strtotime($f)) - 1];
         $anHoy = date('Y-m-d');
         redirigir('ajustes.php', !$anActiva
@@ -3987,8 +3987,9 @@ switch ($accion) {
         foreach ($avStore->where('anio', $avAnio) as $avR) {
             if ((int)($avR['uid'] ?? 0) === $avYo) { $avMio = $avR; break; }
         }
-        // Con qué se le pega: el puño siempre; lo demás se desbloquea con las tareas que
-        // terminaste en los últimos 7 días (se cuentan una vez por minuto, no en cada golpe)
+        // Con qué se le pega: el puño siempre; lo demás, para todos (Ajustes → Año nuevo) o
+        // con las tareas que terminaste en los últimos 7 días (se cuentan una vez por minuto)
+        $avLibres = !empty($avT['herr_libres']);
         $avHerr = [
             'puno'     => ['nombre' => 'Puño',     'dano' => 1,  'tareas' => 0],
             'palo'     => ['nombre' => 'Palo',     'dano' => 3,  'tareas' => 1],
@@ -3996,8 +3997,8 @@ switch ($accion) {
             'laptop'   => ['nombre' => 'Laptop',   'dano' => 12, 'tareas' => 10],
             'camareta' => ['nombre' => 'Camareta', 'dano' => 30, 'tareas' => 20],
         ];
-        $avCache = $_SESSION['av_tareas'] ?? null;
-        if (!is_array($avCache) || (int)($avCache['uid'] ?? 0) !== $avYo || time() - (int)($avCache['t'] ?? 0) > 60) {
+        $avCache = $avLibres ? ['n' => 0] : ($_SESSION['av_tareas'] ?? null);
+        if (!$avLibres && (!is_array($avCache) || (int)($avCache['uid'] ?? 0) !== $avYo || time() - (int)($avCache['t'] ?? 0) > 60)) {
             $avFinales = class_exists('Catalogo') ? Catalogo::estadosFinales() : ['hecho'];
             $avHace7 = date('Y-m-d', time() - 7 * 86400);
             $avHechas = 0;
@@ -4022,7 +4023,7 @@ switch ($accion) {
         $avUsa = [];
         $avN = 0;
         foreach ($avPide as $avK => $avV) {
-            $avK = $avTareas >= $avHerr[$avK]['tareas'] ? $avK : 'puno';
+            $avK = $avLibres || $avTareas >= $avHerr[$avK]['tareas'] ? $avK : 'puno';
             $avV = min($avV, 40 - $avN);
             if ($avV <= 0) continue;
             $avUsa[$avK] = ($avUsa[$avK] ?? 0) + $avV;
@@ -4086,8 +4087,8 @@ switch ($accion) {
                 'g' => (int)($avR['ultimo_n'] ?? 1), 'd' => (int)($avR['ultimo_d'] ?? $avR['ultimo_n'] ?? 1), 'h' => (string)($avR['ultimo_h'] ?? 'puno')];
         }
         $avLista = [];
-        foreach ($avHerr as $avK => $avH) $avLista[] = ['id' => $avK, 'nombre' => $avH['nombre'], 'dano' => $avH['dano'], 'tareas' => $avH['tareas'], 'libre' => $avTareas >= $avH['tareas']];
-        echo json_encode(['ok' => true, 'vida' => (int)$avT['vida'], 'total' => $avTotal, 'golpes' => $avGolpes, 'personas' => count($avTodos),
+        foreach ($avHerr as $avK => $avH) $avLista[] = ['id' => $avK, 'nombre' => $avH['nombre'], 'dano' => $avH['dano'], 'tareas' => $avH['tareas'], 'libre' => $avLibres || $avTareas >= $avH['tareas']];
+        echo json_encode(['ok' => true, 'vida' => (int)$avT['vida'], 'libres' => $avLibres, 'total' => $avTotal, 'golpes' => $avGolpes, 'personas' => count($avTodos),
             'yo' => ['golpes' => $avMios, 'dano' => $avMiDano, 'puesto' => $avPuesto, 'tareas' => $avTareas],
             'herramientas' => $avLista, 'tabla' => $avTabla, 'recientes' => array_slice($avAhoraMismo, 0, 6)], JSON_UNESCAPED_UNICODE);
         exit;
