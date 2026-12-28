@@ -96,7 +96,7 @@ class UI
 $anTemporada = self::anioNuevo();
 if ($anTemporada['vigente']) $nvTemporada['vigente'] = false; ?>
 <html lang="es"<?= $nvTemporada['vigente'] ? ' class="is-navidad"' . ($nvTemporada['copos'] ? ' data-nv-copos' : '') . ($nvTemporada['santa'] ? ' data-nv-santa' : '') . ($nvTemporada['logo'] !== '' ? ' data-nv-logo="' . e($nvTemporada['logo']) . '"' : '')
-    : ($anTemporada['vigente'] ? ' class="is-anionuevo" data-an-anio="' . (int)$anTemporada['anio'] . '"' . ($anTemporada['fuegos'] ? ' data-an-fuegos' : '') . ($anTemporada['monigote'] ? ' data-an-monigote' : '') . ($anTemporada['cabala'] ? ' data-an-cabala-on' : '') : '') ?>>
+    : ($anTemporada['vigente'] ? ' class="is-anionuevo" data-an-anio="' . (int)$anTemporada['anio'] . '"' . ($anTemporada['fuegos'] ? ' data-an-fuegos' : '') . ($anTemporada['monigote'] ? ' data-an-monigote' : '') . ($anTemporada['cabala'] ? ' data-an-cabala-on' : '') . ($anTemporada['pirotecnia'] ? ' data-an-pirotecnia' : '') : '') ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -2172,6 +2172,7 @@ if (is_file(__DIR__ . '/../help/Tutoriales.php') && Auth::usuario() && !verComo(
             'fuegos'   => $si('fuegos'),
             'monigote' => $si('monigote'),
             'cabala'   => $si('cabala'),
+            'pirotecnia' => $si('pirotecnia'),
         ];
         // El año que llega: el de la fecha final (en enero ya es el que empezó)
         $a['anio'] = (int)substr($a['fin'], 0, 4) ?: ($anio + 1);

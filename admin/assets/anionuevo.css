@@ -6,7 +6,9 @@
      · La cuenta regresiva a la medianoche, en la cabecera.
      · La cábala del color: cada quien elige con qué color recibe el año y
        el panel se tiñe de ese color (html[data-an-cabala], anionuevo.js).
-     · El monigote del año viejo en una esquina: se quema con un clic.
+     · El año viejo en una esquina (su foto en 3D): abre la escena 3D,
+       uno solo para todos, con la tabla de quién le ha pegado más.
+     · Mini pirotecnia detrás de los íconos del menú (canvas, opcional).
      · Fuegos artificiales unos segundos (canvas), nunca en bucle.
    Con «reducir movimiento» nada se anima.
    ========================================================= */
@@ -15,7 +17,6 @@ html.is-anionuevo {
   --an-oro-claro: #F1D27A;
   --an-noche: #1E1B4B;
   --an-c: #C9A227;   /* el color de la cábala; sin elegir, dorado */
-  --elegido-canto: linear-gradient(125deg, rgb(241 210 122 / .98), color-mix(in srgb, var(--an-c) 85%, transparent) 38%, rgb(255 255 255 / 0) 62%, rgb(201 162 39 / .9));
   --elegido-luz: inset 0 1px 0 rgb(255 255 255 / .9), 0 4px 14px -6px color-mix(in srgb, var(--an-c) 60%, transparent);
 }
 html.is-anionuevo.dark { --elegido-luz: inset 0 1px 0 rgb(255 255 255 / .1), 0 4px 16px -6px color-mix(in srgb, var(--an-c) 50%, transparent); }
@@ -28,7 +29,12 @@ html.is-anionuevo.dark[data-an-cabala="blanco"] { --an-c: #F4F4F5; }
 html.is-anionuevo[data-an-cabala="rosado"]   { --an-c: #EC6FA8; }
 html.is-anionuevo[data-an-cabala="azul"]     { --an-c: #2B76F7; }
 html.is-anionuevo[data-an-cabala="naranja"]  { --an-c: #F97316; }
+html.is-anionuevo[data-an-cabala="morado"]   { --an-c: #8B5CF6; }
 html.is-anionuevo[data-an-cabala="dorado"]   { --an-c: #C9A227; }
+/* Para textos y bordes: el mismo color, más hondo (que se lea sobre blanco) */
+html.is-anionuevo[data-an-cabala] { --an-t: color-mix(in srgb, var(--an-c) 72%, #000); }
+html.is-anionuevo[data-an-cabala="blanco"] { --an-t: #64748B; }
+html.is-anionuevo.dark[data-an-cabala] { --an-t: var(--an-c); }
 
 /* ---------- El panel teñido con el color de la cábala ---------- */
 html.is-anionuevo .ds-enc__fila {
@@ -39,7 +45,25 @@ html.is-anionuevo body {
   background-image: radial-gradient(1100px 360px at 72% -140px, color-mix(in srgb, var(--an-c) 24%, transparent), transparent 72%);
   background-repeat: no-repeat;
 }
-html.is-anionuevo .sidebar .sidebar-link.active { box-shadow: inset 3px 0 0 var(--an-c), var(--elegido-luz); }
+html.is-anionuevo .sidebar .sidebar-link.active { box-shadow: var(--elegido-luz); }
+
+/* ---------- Con un color elegido: el título, el menú y lo de fiesta llevan ese color (sin bordes) ---------- */
+html.is-anionuevo[data-an-cabala] .text-secondary { color: var(--an-t) !important; }
+html.is-anionuevo[data-an-cabala] .sidebar .sidebar-link.active { background: color-mix(in srgb, var(--an-c) 16%, var(--surface, #fff)); color: var(--an-t); }
+html.is-anionuevo[data-an-cabala] ::selection { background: color-mix(in srgb, var(--an-c) 35%, transparent); }
+
+/* ---------- Los globos metálicos «2027» junto al título ---------- */
+.an-globos { display: inline-block; height: 1.25em; margin-left: .35em; vertical-align: -.15em; pointer-events: none; }
+.an-globos svg { display: block; width: auto; height: 100%; overflow: visible; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .16)); }
+
+/* ---------- El gorrito de fiesta en tu foto (arriba a la derecha) ---------- */
+html.is-anionuevo .ds-cuenta__btn { position: relative; overflow: visible; }
+.an-gorro { position: absolute; top: -9px; left: -5px; z-index: 2; width: 18px; height: 23px; pointer-events: none; transform: rotate(-22deg); filter: drop-shadow(0 2px 2px rgb(0 0 0 / .2)); }
+.an-gorro svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- Mini pirotecnia en el menú (anionuevo.js): detrás de los íconos ---------- */
+html.is-anionuevo .sidebar { isolation: isolate; }
+.an-piro { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
 
 /* ---------- Serpentinas y papel picado bajo la cabecera (quietas) ---------- */
 html.is-anionuevo #ds-topbar { position: relative; }
@@ -69,12 +93,12 @@ html.is-anionuevo #ds-topbar { position: relative; }
 /* ---------- El monigote en su esquina ---------- */
 .an-monigote {
   position: fixed; right: 18px; bottom: 12px; z-index: 40;
-  width: 64px; height: 108px; padding: 0; border: 0; background: none; cursor: pointer;
+  width: 72px; height: 112px; padding: 0; border: 0; background: none; cursor: pointer;
   filter: drop-shadow(0 8px 10px rgb(0 0 0 / .22)); transition: transform .15s ease;
 }
 .an-monigote:hover { transform: translateY(-3px) rotate(-4deg); }
 .an-monigote:focus-visible { outline: 2px solid var(--an-c); outline-offset: 4px; border-radius: 12px; }
-.an-monigote svg { width: 100%; height: 100%; }
+.an-monigote svg, .an-monigote img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 900px) { .an-monigote { display: none; } }
 
 /* ---------- La ventana «Recibe el año» ---------- */
@@ -96,7 +120,7 @@ html.is-anionuevo #ds-topbar { position: relative; }
 .an-color small { display: block; margin-top: 2px; color: var(--ink-muted); font-size: .76rem; line-height: 1.35; }
 .an-quemar { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(135deg, #FFF7ED, #FEF3C7); }
 html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface)); }
-.an-quemar > svg { flex: none; width: 56px; height: 94px; }
+.an-quemar > svg, .an-quemar > img { flex: none; width: 64px; height: 100px; object-fit: contain; }
 .an-quemar p { margin: 0 0 10px; color: var(--ink-2, #57575B); font-size: .86rem; line-height: 1.45; }
 .an-quemar .mc-btn svg { width: 18px; height: 18px; }
 .an-consejos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -136,6 +160,73 @@ html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface
   .an-quema__mono { width: 140px; height: 232px; }
   .an-feliz { font-size: 1.7rem; }
 }
+/* ---------- El año viejo en 3D (anionuevo/monigote3d.js): golpearlo y prenderle fuego ---------- */
+.an3d { position: fixed; inset: 0; z-index: 3000; overflow: hidden; color: #fff; background: radial-gradient(ellipse at 50% 110%, #3B1D0E 0%, #171328 55%, #0B0A1A 100%); }
+.an3d__cielo { position: absolute; inset: 0; pointer-events: none; opacity: .75;
+  background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 28% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 44% 22%, #FDE68A 50%, transparent 51%), radial-gradient(1px 1px at 63% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 78% 26%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 88% 9%, #C4B5FD 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 94% 44%, #fff 50%, transparent 51%); }
+.an3d__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.an3d__lienzo.is-golpe { cursor: pointer; }
+.an3d__cab { position: absolute; top: 18px; left: 22px; right: 22px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; pointer-events: none; }
+.an3d__cab > * { pointer-events: auto; }
+.an3d__cab h2 { margin: 0; color: #FDE68A; font: 800 1.35rem/1.2 var(--font-display, var(--font-sans)); }
+.an3d__cab p { margin: 4px 0 0; color: #E9E3FF; font-size: .9rem; opacity: .85; }
+.an3d__cerrar { color: #fff; }
+.an3d__barra { position: absolute; left: 50%; bottom: 26px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 12px; transform: translateX(-50%); padding: 8px 8px 8px 16px; border-radius: 999px; background: rgb(15 12 35 / .72); box-shadow: 0 10px 30px -12px rgb(0 0 0 / .6); white-space: nowrap; }
+.an3d__golpes { color: #FDE68A; font: 700 .9rem/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.an3d__barra .mc-btn svg { width: 18px; height: 18px; }
+.an3d__fuego { background: linear-gradient(135deg, #F97316, #DC2626); border: 0; color: #fff; }
+.an3d__fuego:hover { background: linear-gradient(135deg, #FB923C, #EF4444); color: #fff; }
+.an3d__burbujas { position: absolute; inset: 0; pointer-events: none; }
+.an3d__burbuja { position: absolute; max-width: 240px; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: #fff; color: #1F2937; font: 700 .88rem/1.3 var(--font-sans); box-shadow: 0 8px 20px -8px rgb(0 0 0 / .5); transform: translate(10px, -100%); animation: an3d-burbuja 1.8s ease forwards; }
+@keyframes an3d-burbuja { 0% { opacity: 0; transform: translate(10px, -80%) scale(.9); } 12%, 75% { opacity: 1; transform: translate(10px, -100%) scale(1); } 100% { opacity: 0; transform: translate(10px, -125%); } }
+.an3d__lado { position: absolute; top: 92px; right: 22px; bottom: 96px; width: min(340px, 34vw); display: flex; flex-direction: column; gap: 12px; overflow: auto; scrollbar-width: thin; }
+.an3d__lado[hidden] { display: none; }
+.an3d__lado section { padding: 16px 18px; border-radius: 16px; background: rgb(15 12 35 / .7); }
+.an3d__lado h3 { margin: 0 0 4px; color: #FDE68A; font: 800 1.02rem/1.25 var(--font-display, var(--font-sans)); }
+.an3d__testamento[hidden], .an3d__tabla[hidden] { display: none; }
+.an3d__testamento ol { margin: 6px 0 0; padding-left: 18px; color: #FFEFD5; font-size: .88rem; line-height: 1.5; }
+.an3d__testamento li { opacity: 0; transform: translateY(6px); transition: opacity .5s ease, transform .5s ease; }
+.an3d__testamento li + li { margin-top: 4px; }
+.an3d__testamento li.is-v { opacity: 1; transform: none; }
+.an3d__resumen { margin: 0 0 10px; color: #CFC8F5; font-size: .84rem; }
+.an3d__tabla table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.an3d__tabla th { padding: 0 6px 6px; color: #A9A1D6; font-size: .72rem; font-weight: 700; letter-spacing: .02em; text-align: left; }
+.an3d__tabla th:last-child, .an3d__tabla td:last-child { text-align: right; }
+.an3d__tabla td { padding: 6px; color: #F4F1FF; }
+.an3d__tabla tbody tr + tr td { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
+.an3d__tabla td:first-child { width: 34px; }
+.an3d__tabla td:last-child { color: #FDE68A; font-weight: 800; }
+.an3d__nom { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an3d__nom small { color: #CFC8F5; font-size: .76rem; }
+.an3d__tabla tr.is-yo td { background: rgb(253 230 138 / .12); }
+.an3d__tabla tr.is-yo td:first-child { border-radius: 8px 0 0 8px; }
+.an3d__tabla tr.is-yo td:last-child { border-radius: 0 8px 8px 0; }
+.an3d__sep td { padding: 0 6px; color: #8C84BD; text-align: center !important; }
+.an3d__pos { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(255 255 255 / .08); color: #E9E3FF; font-size: .76rem; font-weight: 800; }
+.an3d__pos--1 { background: #F5C518; color: #3B2A00; }
+.an3d__pos--2 { background: #CBD5E1; color: #1F2937; }
+.an3d__pos--3 { background: #D08A4E; color: #2A1405; }
+.an3d [hidden] { display: none !important; }
+.an3d__otro, .an3d__otro:hover { color: #fff; }
+.an3d__fuego:disabled, .an3d__fuego:disabled:hover { background: rgb(249 115 22 / .22); color: #FDBA74; opacity: 1; cursor: default; }
+.an3d__burbuja--otro { background: #FDE68A; color: #3B2A00; border-radius: 14px 14px 4px 14px; }
+.an3d__feliz { position: absolute; left: 0; right: 0; top: 16%; margin: 0; color: #FDE68A; text-align: center; font: 900 clamp(2.4rem, 7vw, 4.6rem)/1 var(--font-display, var(--font-sans)); text-shadow: 0 6px 30px rgb(249 115 22 / .55); opacity: 0; transform: scale(.9); transition: opacity .8s ease, transform .8s ease; pointer-events: none; }
+.an3d__feliz.is-v { opacity: 1; transform: none; }
+@media (max-width: 760px) {
+  .an3d__lado { top: auto; bottom: 84px; left: 12px; right: 12px; width: auto; max-height: 34vh; gap: 8px; }
+  .an3d__lado section { padding: 12px 14px; }
+  .an3d__testamento ol { font-size: .82rem; }
+  .an3d.is-ardiendo .an3d__tabla { display: none; }
+  .an3d__barra { bottom: 18px; gap: 8px; padding-left: 12px; }
+  .an3d__golpes { font-size: .8rem; }
+  .an3d__cab { top: 12px; left: 14px; right: 14px; }
+  .an3d__cab p { font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) { .an3d__burbuja { animation: none; transform: translate(10px, -100%); } .an3d__testamento li, .an3d__feliz { transition: none; } }
+
 canvas.an-fuegos { position: fixed; inset: 0; z-index: 3001; width: 100vw; height: 100vh; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {

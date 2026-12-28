@@ -40,6 +40,8 @@ $accionesDeCualquiera = [
     'api_token_crear', 'api_token_quitar',
     // APIs de la empresa (apis.php): copiar la clave de una que puede ver (dentro: Apis::puedeVer)
     'apis_copiar',
+    // El año viejo compartido (Año nuevo): cada quien suma sus golpes y ve la tabla
+    'anioviejo_golpes',
     // Colorimetría: anota el SM o el PO del proyecto (Colorimetria::puedeMedir lo revisa)
     'col_medir',
     'reunion_transcripcion', 'tarea_estado', 'tarea_crear', 'tarea_editar',
@@ -3960,7 +3962,7 @@ switch ($accion) {
         $anActiva = !empty($_POST['activa']);
         $anOtra = $anActiva ? ['navidad' => ['activa' => false] + (array)(Config::get('navidad') ?? [])] : [];
         Config::guardar(['anio_nuevo' => ['activa' => $anActiva, 'inicio' => $anIni, 'fin' => $anFin, 'fuegos' => !empty($_POST['fuegos']),
-            'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala'])]] + $anOtra);
+            'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala']), 'pirotecnia' => !empty($_POST['pirotecnia'])]] + $anOtra);
         $anFmt = fn(string $f) => (int)date('j', strtotime($f)) . ' ' . ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][(int)date('n', strtotime($f)) - 1];
         $anHoy = date('Y-m-d');
         redirigir('ajustes.php', !$anActiva
@@ -3969,6 +3971,58 @@ switch ($accion) {
                 ? 'Año nuevo encendido: ya se ve en todo el panel, hasta el ' . $anFmt($anFin) . '.'
                 : 'Año nuevo encendido: se verá del ' . $anFmt($anIni) . ' al ' . $anFmt($anFin) . '.')
             . ($anOtra ? ' La Navidad quedó apagada.' : ''));
+
+    case 'anioviejo_golpes':
+        // El año viejo es uno solo para todos (assets/anionuevo/monigote3d.js): cada quien
+        // suma sus golpes y recibe la tabla de quién le ha pegado más, y quién le está pegando ahora.
+        header('Content-Type: application/json; charset=utf-8');
+        $avT = UI::anioNuevo();
+        if (!$avT['vigente'] || !$avT['monigote']) exit('{"ok":false}');
+        $avYo = (int)(Auth::usuario()['id'] ?? 0);
+        $avAnio = (int)$avT['anio'] - 1;
+        $avStore = new JsonStore('anio_viejo_golpes');
+        $avAhora = microtime(true);
+        $avMio = null;
+        foreach ($avStore->where('anio', $avAnio) as $avR) {
+            if ((int)($avR['uid'] ?? 0) === $avYo) { $avMio = $avR; break; }
+        }
+        $avN = max(0, min(40, (int)($_POST['golpes'] ?? 0)));
+        // Nadie pega más de unos 12 golpes por segundo: un autoclic no gana la tabla
+        if ($avN > 0 && $avMio) $avN = min($avN, max(1, (int)ceil(($avAhora - (float)($avMio['ts'] ?? 0)) * 12)));
+        if ($avN > 0) {
+            $avDatos = ['golpes' => (int)($avMio['golpes'] ?? 0) + $avN, 'ts' => $avAhora, 'ultimo_n' => $avN, 'ultimo' => date('Y-m-d H:i:s')];
+            if ($avMio) $avStore->update((int)$avMio['id'], $avDatos);
+            else $avStore->insert(['anio' => $avAnio, 'uid' => $avYo] + $avDatos);
+        }
+        // Nombre y primer apellido (o los dos primeros nombres si no hay más)
+        $avGente = $miembros->mapa();
+        $avNombre = function (int $id) use ($avGente): string {
+            $p = preg_split('/\s+/u', trim((string)($avGente[$id]['nombre'] ?? ''))) ?: [];
+            $p = array_values(array_filter($p, fn($x) => $x !== ''));
+            if (!$p) return 'Alguien';
+            return count($p) >= 4 ? $p[0] . ' ' . $p[2] : implode(' ', array_slice($p, 0, 2));
+        };
+        $avTodos = array_values(array_filter($avStore->where('anio', $avAnio), fn($r) => (int)($r['golpes'] ?? 0) > 0));
+        usort($avTodos, fn($a, $b) => ((int)$b['golpes'] <=> (int)$a['golpes']) ?: ((float)$a['ts'] <=> (float)$b['ts']));
+        $avTabla = [];
+        $avPuesto = 0;
+        $avMios = 0;
+        $avTotal = 0;
+        foreach ($avTodos as $i => $avR) {
+            $avTotal += (int)$avR['golpes'];
+            $esYo = (int)$avR['uid'] === $avYo;
+            if ($esYo) { $avPuesto = $i + 1; $avMios = (int)$avR['golpes']; }
+            if ($i < 10 || $esYo) $avTabla[] = ['p' => $i + 1, 'n' => $avNombre((int)$avR['uid']), 'g' => (int)$avR['golpes'], 'yo' => $esYo];
+        }
+        // Los que le están pegando ahora mismo (para que se mueva en la pantalla de los demás)
+        $avAhoraMismo = [];
+        foreach ($avTodos as $avR) {
+            if ((int)$avR['uid'] === $avYo || $avAhora - (float)($avR['ts'] ?? 0) > 7) continue;
+            $avAhoraMismo[] = ['k' => (int)$avR['uid'] . '-' . round((float)$avR['ts'], 3), 'n' => $avNombre((int)$avR['uid']), 'g' => (int)($avR['ultimo_n'] ?? 1)];
+        }
+        echo json_encode(['ok' => true, 'total' => $avTotal, 'personas' => count($avTodos), 'yo' => ['golpes' => $avMios, 'puesto' => $avPuesto],
+            'tabla' => $avTabla, 'recientes' => array_slice($avAhoraMismo, 0, 6)], JSON_UNESCAPED_UNICODE);
+        exit;
 
     case 'config_guardar':
         $def = Config::defaults();

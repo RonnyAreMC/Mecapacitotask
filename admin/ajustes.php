@@ -129,7 +129,7 @@ UI::cabecera(
         <dl class="nvaj__datos">
           <div><dt>Estado</dt><dd><span class="bl-est <?= $anEstado[1] ?>"><?= e($anEstado[0]) ?></span></dd></div>
           <div><dt>Fechas</dt><dd><?= e($nvFmt($anT['inicio'])) ?> → <?= e($nvFmt($anT['fin'])) ?></dd></div>
-          <div><dt>Qué lleva</dt><dd><?= e(implode(' · ', array_filter([$anT['cabala'] ? 'Cábalas' : '', $anT['monigote'] ? 'Año viejo' : '', $anT['fuegos'] ? 'Fuegos' : ''])) ?: 'Solo serpentinas y la cuenta') ?></dd></div>
+          <div><dt>Qué lleva</dt><dd><?= e(implode(' · ', array_filter([$anT['cabala'] ? 'Cábalas' : '', $anT['monigote'] ? 'Año viejo' : '', $anT['fuegos'] ? 'Fuegos' : '', $anT['pirotecnia'] ? 'Pirotecnia en el menú' : ''])) ?: 'Solo serpentinas y la cuenta') ?></dd></div>
         </dl>
         <button type="button" class="mc-iconbtn" onclick="document.getElementById('dlg-anionuevo').showModal()" aria-label="Editar el Año nuevo" data-ds-tip="Editar el Año nuevo"><?= UI::iconoDS('editar', 18) ?></button>
       </section>
@@ -1285,8 +1285,9 @@ UI::cabecera(
         <label class="campo"><span>Desde</span><input class="input-meca" type="date" name="inicio" value="<?= e($anM['inicio']) ?>" required></label>
         <label class="campo"><span>Hasta</span><input class="input-meca" type="date" name="fin" value="<?= e($anM['fin']) ?>" required></label>
       </div>
-      <?= UI::checkDS('cabala', $anM['cabala'], 'La cábala del color', 'Cada quien elige con qué color recibe el año (amarillo: dinero; rojo: amor; verde: salud…) y el panel se tiñe de ese color. Con las otras cábalas: las uvas, las maletas, las lentejas.') ?>
-      <?= UI::checkDS('monigote', $anM['monigote'], 'El monigote del año viejo', 'Un año viejo en una esquina: se quema con un clic, lee su testamento y se va en humo.') ?>
+      <?= UI::checkDS('cabala', $anM['cabala'], 'La cábala del color', 'Cada quien elige con qué color recibe el año (amarillo: requerimientos a montón; rojo: cero pipelines fallando; verde: todo pasa a la primera…) y el panel se tiñe de ese color. Con las otras cábalas: las uvas, las maletas, las lentejas.') ?>
+      <?= UI::checkDS('monigote', $anM['monigote'], 'El monigote del año viejo', 'Un año viejo en 3D, el mismo para todos: cada quien le mete sus golpes y una tabla dice quién le ha pegado más. Se le prende fuego, lee su testamento y queda en ceniza.') ?>
+      <?= UI::checkDS('pirotecnia', $anM['pirotecnia'], 'Mini pirotecnia en el menú', 'Unos fuegos chiquitos que revientan de vez en cuando detrás de los íconos del menú. Con «reducir movimiento» no salen.') ?>
       <?= UI::checkDS('fuegos', $anM['fuegos'], 'Fuegos artificiales', 'Al quemar el año viejo y al llegar la medianoche, unos segundos. Con «reducir movimiento» no salen.') ?>
     </div>
     <footer class="ds-modal__foot">
