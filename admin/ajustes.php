@@ -1288,7 +1288,7 @@ UI::cabecera(
       <?= UI::checkDS('cabala', $anM['cabala'], 'La cábala del color', 'Cada quien elige con qué color recibe el año (amarillo: requerimientos a montón; rojo: cero pipelines fallando; verde: todo pasa a la primera…) y el panel se tiñe de ese color. Con las otras cábalas: las uvas, las maletas, las lentejas.') ?>
       <?= UI::checkDS('monigote', $anM['monigote'], 'El monigote del año viejo', 'Un año viejo en 3D, el mismo para todos: cada quien le mete sus golpes y una tabla dice quién le ha pegado más. Se le prende fuego, lee su testamento y queda en ceniza.') ?>
       <label class="campo"><span>Vida del año viejo</span><input class="input-meca" type="number" name="vida" min="100" max="1000000" step="100" value="<?= (int)$anM['vida'] ?>" required>
-        <small class="campo-ayuda">Cuántos golpes aguanta entre todos antes de quedarse sin vida y caerse. Los golpes que ya le dieron se quedan.</small></label>
+        <small class="campo-ayuda">Cuánto aguanta entre todos antes de caerse. El puño quita 1; el palo 3, el fierro 6, la laptop 12 y la camareta 30, y cada uno se desbloquea con 1, 5, 10 y 20 tareas terminadas en los últimos 7 días. Lo que ya le quitaron se queda.</small></label>
       <?= UI::checkDS('pirotecnia', $anM['pirotecnia'], 'Mini pirotecnia en el menú', 'Unos fuegos chiquitos que revientan de vez en cuando detrás de los íconos del menú. Con «reducir movimiento» no salen.') ?>
       <?= UI::checkDS('fuegos', $anM['fuegos'], 'Fuegos artificiales', 'Al quemar el año viejo y al llegar la medianoche, unos segundos. Con «reducir movimiento» no salen.') ?>
     </div>

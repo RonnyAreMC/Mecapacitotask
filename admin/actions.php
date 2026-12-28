@@ -3963,7 +3963,7 @@ switch ($accion) {
         $anOtra = $anActiva ? ['navidad' => ['activa' => false] + (array)(Config::get('navidad') ?? [])] : [];
         Config::guardar(['anio_nuevo' => ['activa' => $anActiva, 'inicio' => $anIni, 'fin' => $anFin, 'fuegos' => !empty($_POST['fuegos']),
             'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala']), 'pirotecnia' => !empty($_POST['pirotecnia']),
-            'vida' => max(100, min(1000000, (int)($_POST['vida'] ?? 20000)))]] + $anOtra);
+            'vida' => max(100, min(1000000, (int)($_POST['vida'] ?? 40000)))]] + $anOtra);
         $anFmt = fn(string $f) => (int)date('j', strtotime($f)) . ' ' . ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][(int)date('n', strtotime($f)) - 1];
         $anHoy = date('Y-m-d');
         redirigir('ajustes.php', !$anActiva
@@ -3987,11 +3987,69 @@ switch ($accion) {
         foreach ($avStore->where('anio', $avAnio) as $avR) {
             if ((int)($avR['uid'] ?? 0) === $avYo) { $avMio = $avR; break; }
         }
-        $avN = max(0, min(40, (int)($_POST['golpes'] ?? 0)));
-        // Nadie pega más de unos 12 golpes por segundo: un autoclic no gana la tabla
-        if ($avN > 0 && $avMio) $avN = min($avN, max(1, (int)ceil(($avAhora - (float)($avMio['ts'] ?? 0)) * 12)));
+        // Con qué se le pega: el puño siempre; lo demás se desbloquea con las tareas que
+        // terminaste en los últimos 7 días (se cuentan una vez por minuto, no en cada golpe)
+        $avHerr = [
+            'puno'     => ['nombre' => 'Puño',     'dano' => 1,  'tareas' => 0],
+            'palo'     => ['nombre' => 'Palo',     'dano' => 3,  'tareas' => 1],
+            'fierro'   => ['nombre' => 'Fierro',   'dano' => 6,  'tareas' => 5],
+            'laptop'   => ['nombre' => 'Laptop',   'dano' => 12, 'tareas' => 10],
+            'camareta' => ['nombre' => 'Camareta', 'dano' => 30, 'tareas' => 20],
+        ];
+        $avCache = $_SESSION['av_tareas'] ?? null;
+        if (!is_array($avCache) || (int)($avCache['uid'] ?? 0) !== $avYo || time() - (int)($avCache['t'] ?? 0) > 60) {
+            $avFinales = class_exists('Catalogo') ? Catalogo::estadosFinales() : ['hecho'];
+            $avHace7 = date('Y-m-d', time() - 7 * 86400);
+            $avHechas = 0;
+            foreach ($tareas->todas() as $avTa) {
+                if (!in_array($avTa['estado'] ?? '', $avFinales, true)) continue;
+                if (substr((string)($avTa['completada_en'] ?? ''), 0, 10) < $avHace7) continue;
+                if (TareaRepo::tieneAsignado($avTa, $avYo)) $avHechas++;
+            }
+            $avCache = ['uid' => $avYo, 't' => time(), 'n' => $avHechas];
+            $_SESSION['av_tareas'] = $avCache;
+        }
+        $avTareas = (int)$avCache['n'];
+        // Lo que llega: {"palo":3,"puno":2} (o «golpes», solo puño, de la versión anterior)
+        $avPide = [];
+        $avJ = json_decode((string)($_POST['h'] ?? ''), true);
+        if (is_array($avJ)) {
+            foreach ($avJ as $avK => $avV) if (isset($avHerr[$avK])) $avPide[$avK] = max(0, (int)$avV);
+        } elseif (isset($_POST['golpes'])) {
+            $avPide['puno'] = max(0, (int)$_POST['golpes']);
+        }
+        // Lo bloqueado cuenta como puño; hasta 40 golpes por envío
+        $avUsa = [];
+        $avN = 0;
+        foreach ($avPide as $avK => $avV) {
+            $avK = $avTareas >= $avHerr[$avK]['tareas'] ? $avK : 'puno';
+            $avV = min($avV, 40 - $avN);
+            if ($avV <= 0) continue;
+            $avUsa[$avK] = ($avUsa[$avK] ?? 0) + $avV;
+            $avN += $avV;
+        }
+        // Nadie pega más de unos 12 golpes ni quita más de unos 25 de vida por segundo: un autoclic no gana la tabla
+        $avSeg = $avMio ? $avAhora - (float)($avMio['ts'] ?? 0) : 99;
+        if ($avN > 0 && $avMio) {
+            $avTope = max(1, (int)ceil($avSeg * 12));
+            if ($avN > $avTope) {
+                foreach ($avUsa as $avK => $avV) { $avQ = min($avV, $avTope); $avUsa[$avK] = $avQ; $avTope -= $avQ; }
+                $avUsa = array_filter($avUsa);
+                $avN = array_sum($avUsa);
+            }
+        }
+        $avD = 0;
+        foreach ($avUsa as $avK => $avV) $avD += $avV * $avHerr[$avK]['dano'];
+        if ($avMio) $avD = min($avD, max(30, (int)ceil($avSeg * 25)));
         if ($avN > 0) {
-            $avDatos = ['golpes' => (int)($avMio['golpes'] ?? 0) + $avN, 'ts' => $avAhora, 'ultimo_n' => $avN, 'ultimo' => date('Y-m-d H:i:s')];
+            // El que más quitó en este envío: con eso lo ven los demás («le dio con el fierro»)
+            $avFuerte = 'puno';
+            foreach ($avUsa as $avK => $avV) if ($avHerr[$avK]['dano'] > $avHerr[$avFuerte]['dano']) $avFuerte = $avK;
+            $avUsos = (array)($avMio['usos'] ?? []);
+            foreach ($avUsa as $avK => $avV) $avUsos[$avK] = (int)($avUsos[$avK] ?? 0) + $avV;
+            $avDatos = ['golpes' => (int)($avMio['golpes'] ?? 0) + $avN,
+                        'dano' => (int)($avMio['dano'] ?? $avMio['golpes'] ?? 0) + $avD,
+                        'usos' => $avUsos, 'ts' => $avAhora, 'ultimo_n' => $avN, 'ultimo_d' => $avD, 'ultimo_h' => $avFuerte, 'ultimo' => date('Y-m-d H:i:s')];
             if ($avMio) $avStore->update((int)$avMio['id'], $avDatos);
             else $avStore->insert(['anio' => $avAnio, 'uid' => $avYo] + $avDatos);
         }
@@ -4003,26 +4061,35 @@ switch ($accion) {
             if (!$p) return 'Alguien';
             return count($p) >= 4 ? $p[0] . ' ' . $p[2] : implode(' ', array_slice($p, 0, 2));
         };
+        // La tabla va por vida quitada (los golpes de antes de las herramientas valen 1 cada uno)
+        $avDanoDe = fn(array $r): int => (int)($r['dano'] ?? $r['golpes'] ?? 0);
         $avTodos = array_values(array_filter($avStore->where('anio', $avAnio), fn($r) => (int)($r['golpes'] ?? 0) > 0));
-        usort($avTodos, fn($a, $b) => ((int)$b['golpes'] <=> (int)$a['golpes']) ?: ((float)$a['ts'] <=> (float)$b['ts']));
+        usort($avTodos, fn($a, $b) => ($avDanoDe($b) <=> $avDanoDe($a)) ?: ((float)$a['ts'] <=> (float)$b['ts']));
         $avTabla = [];
         $avPuesto = 0;
         $avMios = 0;
+        $avMiDano = 0;
         $avTotal = 0;
+        $avGolpes = 0;
         foreach ($avTodos as $i => $avR) {
-            $avTotal += (int)$avR['golpes'];
+            $avTotal += $avDanoDe($avR);
+            $avGolpes += (int)$avR['golpes'];
             $esYo = (int)$avR['uid'] === $avYo;
-            if ($esYo) { $avPuesto = $i + 1; $avMios = (int)$avR['golpes']; }
-            if ($i < 10 || $esYo) $avTabla[] = ['p' => $i + 1, 'n' => $avNombre((int)$avR['uid']), 'g' => (int)$avR['golpes'], 'yo' => $esYo];
+            if ($esYo) { $avPuesto = $i + 1; $avMios = (int)$avR['golpes']; $avMiDano = $avDanoDe($avR); }
+            if ($i < 10 || $esYo) $avTabla[] = ['p' => $i + 1, 'n' => $avNombre((int)$avR['uid']), 'g' => (int)$avR['golpes'], 'd' => $avDanoDe($avR), 'yo' => $esYo];
         }
         // Los que le están pegando ahora mismo (para que se mueva en la pantalla de los demás)
         $avAhoraMismo = [];
         foreach ($avTodos as $avR) {
             if ((int)$avR['uid'] === $avYo || $avAhora - (float)($avR['ts'] ?? 0) > 7) continue;
-            $avAhoraMismo[] = ['k' => (int)$avR['uid'] . '-' . round((float)$avR['ts'], 3), 'n' => $avNombre((int)$avR['uid']), 'g' => (int)($avR['ultimo_n'] ?? 1)];
+            $avAhoraMismo[] = ['k' => (int)$avR['uid'] . '-' . round((float)$avR['ts'], 3), 'n' => $avNombre((int)$avR['uid']),
+                'g' => (int)($avR['ultimo_n'] ?? 1), 'd' => (int)($avR['ultimo_d'] ?? $avR['ultimo_n'] ?? 1), 'h' => (string)($avR['ultimo_h'] ?? 'puno')];
         }
-        echo json_encode(['ok' => true, 'vida' => (int)$avT['vida'], 'total' => $avTotal, 'personas' => count($avTodos), 'yo' => ['golpes' => $avMios, 'puesto' => $avPuesto],
-            'tabla' => $avTabla, 'recientes' => array_slice($avAhoraMismo, 0, 6)], JSON_UNESCAPED_UNICODE);
+        $avLista = [];
+        foreach ($avHerr as $avK => $avH) $avLista[] = ['id' => $avK, 'nombre' => $avH['nombre'], 'dano' => $avH['dano'], 'tareas' => $avH['tareas'], 'libre' => $avTareas >= $avH['tareas']];
+        echo json_encode(['ok' => true, 'vida' => (int)$avT['vida'], 'total' => $avTotal, 'golpes' => $avGolpes, 'personas' => count($avTodos),
+            'yo' => ['golpes' => $avMios, 'dano' => $avMiDano, 'puesto' => $avPuesto, 'tareas' => $avTareas],
+            'herramientas' => $avLista, 'tabla' => $avTabla, 'recientes' => array_slice($avAhoraMismo, 0, 6)], JSON_UNESCAPED_UNICODE);
         exit;
 
     case 'config_guardar':

@@ -213,7 +213,31 @@ html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface
 .an3d__cab p { margin: 4px 0 0; color: #E9E3FF; font-size: .9rem; opacity: .85; }
 .an3d__cerrar { color: #fff; }
 .an3d__barra { position: absolute; left: 50%; bottom: 26px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 12px; transform: translateX(-50%); padding: 8px 8px 8px 16px; border-radius: 999px; background: rgb(15 12 35 / .72); box-shadow: 0 10px 30px -12px rgb(0 0 0 / .6); white-space: nowrap; }
-.an3d__golpes { color: #FDE68A; font: 700 .9rem/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.an3d__golpes { display: inline-flex; align-items: center; gap: 8px; color: #FDE68A; font: 700 .9rem/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.an3d__golpes [data-golpes-ico] { display: inline-flex; }
+.an3d__golpes [data-golpes] { display: inline-flex; flex-direction: column; gap: 3px; }
+.an3d__golpes small { color: #FCA5A5; font: 600 .74rem/1 var(--font-sans); }
+/* Con qué le pegas: el puño siempre; lo demás con las tareas terminadas en 7 días */
+.an3d__herr { position: absolute; left: 50%; bottom: 92px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; transform: translateX(-50%); padding: 6px; border-radius: 18px; background: rgb(15 12 35 / .72); box-shadow: 0 10px 30px -12px rgb(0 0 0 / .6); }
+.an3d__herr-cab { max-width: 104px; padding: 0 4px 0 10px; color: #C4B5FD; font: 600 .76rem/1.3 var(--font-sans); }
+.an3d__herr-lista { display: flex; gap: 4px; }
+.an3d__h { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 72px; padding: 7px 8px 6px; border: 0; border-radius: 12px; background: transparent; color: #E9E4FF; font: 700 .74rem/1 var(--font-sans); cursor: pointer; }
+.an3d__h:hover { background: rgb(255 255 255 / .08); }
+.an3d__h:focus-visible { outline: 2px solid #FDE68A; outline-offset: 2px; }
+.an3d__h.is-sel, .an3d__h.is-sel:hover { background: #FDE68A; color: #2A1E00; }
+.an3d__h-d { display: inline-flex; align-items: center; gap: 3px; color: #FCA5A5; font-size: .7rem; font-variant-numeric: tabular-nums; }
+.an3d__h.is-sel .an3d__h-d { color: #9A3412; }
+.an3d__h.is-bloq { color: rgb(233 228 255 / .42); cursor: not-allowed; }
+.an3d__h.is-bloq .an3d__h-d { color: rgb(233 228 255 / .6); }
+.an3d.con-herr .an3d__lado { bottom: 168px; }
+.an3d__menos--palo { font-size: 1.15rem; }
+.an3d__menos--fierro { font-size: 1.25rem; }
+.an3d__menos--laptop { font-size: 1.4rem; color: #FDBA74; }
+.an3d__menos--camareta { font-size: 1.8rem; color: #FDE68A; }
+.an3d__pum { position: absolute; color: #FDE68A; font: 900 2.3rem/1 var(--font-display, var(--font-sans)); text-shadow: 0 0 18px rgb(249 115 22 / .9), 0 3px 0 #9A3412; transform: translate(-50%, -50%); animation: an3d-pum .75s ease-out forwards; pointer-events: none; }
+@keyframes an3d-pum { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -85%) scale(1); } }
+.an3d.is-pum .an3d__lienzo { animation: an3d-temblor .32s linear; }
+@keyframes an3d-temblor { 0%, 100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 3px); } }
 .an3d__barra .mc-btn svg { width: 18px; height: 18px; }
 .an3d__fuego { background: linear-gradient(135deg, #F97316, #DC2626); border: 0; color: #fff; }
 .an3d__fuego:hover { background: linear-gradient(135deg, #FB923C, #EF4444); color: #fff; }
@@ -260,10 +284,15 @@ html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface
   .an3d.is-ardiendo .an3d__tabla { display: none; }
   .an3d__barra { bottom: 18px; gap: 8px; padding-left: 12px; }
   .an3d__golpes { font-size: .8rem; }
+  .an3d__herr { left: 12px; right: 12px; bottom: 80px; max-width: none; transform: none; padding: 4px; }
+  .an3d__herr-cab { display: none; }
+  .an3d__herr-lista { flex: 1; }
+  .an3d__h { flex: 1; min-width: 0; padding: 6px 2px 5px; font-size: .68rem; }
+  .an3d.con-herr .an3d__lado { bottom: 154px; }
   .an3d__cab { top: 12px; left: 14px; right: 14px; }
   .an3d__cab p { font-size: .8rem; }
 }
-@media (prefers-reduced-motion: reduce) { .an3d__menos { animation: none; } .an3d__burbuja { animation: none; transform: translate(10px, -100%); } .an3d__testamento li, .an3d__feliz { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .an3d__menos, .an3d__pum, .an3d.is-pum .an3d__lienzo { animation: none; } .an3d__burbuja { animation: none; transform: translate(10px, -100%); } .an3d__testamento li, .an3d__feliz { transition: none; } }
 
 canvas.an-fuegos { position: fixed; inset: 0; z-index: 3001; width: 100vw; height: 100vh; pointer-events: none; }
 
