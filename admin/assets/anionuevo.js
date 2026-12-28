@@ -272,6 +272,9 @@
     import(BASE + 'anionuevo/monigote3d.js').then(function (m) {
       m.abrir({
         anio: ANIO, testamento: TESTAMENTO,
+        // El rótulo de la ciudad: el logo y el nombre del panel
+        logo: (document.querySelector('.sidebar .sidebar-logo') || {}).src || '',
+        marca: ((document.querySelector('.sidebar .sidebar-brand strong') || {}).textContent || 'InnoTech').trim(),
         fuegos: function (ms) { fuegos(ms); },
         alQuemar: function () { guardar(LLAVE_QUEMADO, '1'); },
         alCerrar: function () { abierto = false; if (esquina) esquina.focus(); }

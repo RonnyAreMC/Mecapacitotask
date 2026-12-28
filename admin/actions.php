@@ -3962,7 +3962,8 @@ switch ($accion) {
         $anActiva = !empty($_POST['activa']);
         $anOtra = $anActiva ? ['navidad' => ['activa' => false] + (array)(Config::get('navidad') ?? [])] : [];
         Config::guardar(['anio_nuevo' => ['activa' => $anActiva, 'inicio' => $anIni, 'fin' => $anFin, 'fuegos' => !empty($_POST['fuegos']),
-            'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala']), 'pirotecnia' => !empty($_POST['pirotecnia'])]] + $anOtra);
+            'monigote' => !empty($_POST['monigote']), 'cabala' => !empty($_POST['cabala']), 'pirotecnia' => !empty($_POST['pirotecnia']),
+            'vida' => max(100, min(1000000, (int)($_POST['vida'] ?? 20000)))]] + $anOtra);
         $anFmt = fn(string $f) => (int)date('j', strtotime($f)) . ' ' . ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][(int)date('n', strtotime($f)) - 1];
         $anHoy = date('Y-m-d');
         redirigir('ajustes.php', !$anActiva
@@ -4020,7 +4021,7 @@ switch ($accion) {
             if ((int)$avR['uid'] === $avYo || $avAhora - (float)($avR['ts'] ?? 0) > 7) continue;
             $avAhoraMismo[] = ['k' => (int)$avR['uid'] . '-' . round((float)$avR['ts'], 3), 'n' => $avNombre((int)$avR['uid']), 'g' => (int)($avR['ultimo_n'] ?? 1)];
         }
-        echo json_encode(['ok' => true, 'total' => $avTotal, 'personas' => count($avTodos), 'yo' => ['golpes' => $avMios, 'puesto' => $avPuesto],
+        echo json_encode(['ok' => true, 'vida' => (int)$avT['vida'], 'total' => $avTotal, 'personas' => count($avTodos), 'yo' => ['golpes' => $avMios, 'puesto' => $avPuesto],
             'tabla' => $avTabla, 'recientes' => array_slice($avAhoraMismo, 0, 6)], JSON_UNESCAPED_UNICODE);
         exit;
 

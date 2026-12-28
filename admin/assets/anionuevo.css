@@ -168,12 +168,43 @@ html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface
   .an-feliz { font-size: 1.7rem; }
 }
 /* ---------- El año viejo en 3D (anionuevo/monigote3d.js): golpearlo y prenderle fuego ---------- */
-.an3d { position: fixed; inset: 0; z-index: 3000; overflow: hidden; color: #fff; background: radial-gradient(ellipse at 50% 110%, #3B1D0E 0%, #171328 55%, #0B0A1A 100%); }
-.an3d__cielo { position: absolute; inset: 0; pointer-events: none; opacity: .75;
-  background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 28% 8%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 44% 22%, #FDE68A 50%, transparent 51%), radial-gradient(1px 1px at 63% 12%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 78% 26%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 88% 9%, #C4B5FD 50%, transparent 51%),
-    radial-gradient(1px 1px at 6% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 94% 44%, #fff 50%, transparent 51%); }
+.an3d { --an3d-h: 62%; --an3d-ciudad: 200px; position: fixed; inset: 0; z-index: 3000; overflow: hidden; color: #fff;
+  background: linear-gradient(180deg, #04061A 0, #0E1036 calc(var(--an3d-h) * .55), #22173F calc(var(--an3d-h) * .9), #2B1B3D var(--an3d-h), #2B1B3D 100%); }
+/* La noche de atrás (monigote3d.js): estrellas, luna, la ciudad con su rótulo y fuegos a lo lejos.
+   La calle es 3D y se pierde en la neblina justo en --an3d-h (el horizonte). */
+.an3d__fondo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.an3d__estrellas { position: absolute; inset: 0; }
+.an3d__estrellas svg, .an3d__ciudad svg { display: block; }
+.an3d__luna { position: absolute; left: 8%; top: 120px; width: 72px; height: 72px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, #FFFDF2 0, #F6EDC8 48%, #E0D09B 100%);
+  box-shadow: 0 0 40px 8px rgb(255 244 200 / .22), 0 0 120px 40px rgb(255 244 200 / .07); }
+.an3d__luna::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 63% 58%, rgb(160 140 90 / .32) 0 9%, transparent 10%), radial-gradient(circle at 38% 68%, rgb(160 140 90 / .26) 0 6%, transparent 7%),
+    radial-gradient(circle at 57% 28%, rgb(160 140 90 / .22) 0 5%, transparent 6%), radial-gradient(circle at 28% 44%, rgb(160 140 90 / .18) 0 4%, transparent 5%); }
+.an3d__cohetes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.an3d__ciudad { position: absolute; left: 0; right: 0; top: calc(var(--an3d-h) - var(--an3d-ciudad) + 1px); height: var(--an3d-ciudad); }
+.an3d__rotulo { position: absolute; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 8px; transform: translateX(-50%); white-space: nowrap;
+  background: rgb(8 12 36 / .94); box-shadow: 0 0 0 1.5px rgb(96 165 250 / .9), 0 0 18px 2px rgb(59 130 246 / .5), 0 0 60px 10px rgb(59 130 246 / .16); }
+.an3d__rotulo img { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 0 4px rgb(147 197 253 / .7)); }
+.an3d__rotulo span { color: #EAF2FF; font: 800 14px/1 var(--font-display, var(--font-sans)); letter-spacing: .02em; text-shadow: 0 0 6px rgb(96 165 250 / .9), 0 0 14px rgb(59 130 246 / .55); }
+.an3d__rotulo::before, .an3d__rotulo::after { content: ''; position: absolute; top: 100%; width: 3px; height: 12px; background: #1B1631; }
+.an3d__rotulo::before { left: 24%; }
+.an3d__rotulo::after { right: 24%; }
+
+/* La vida del año viejo: la de todos */
+.an3d__vida { position: absolute; top: 92px; left: 50%; width: min(460px, 80vw); transform: translateX(-50%); padding: 10px 14px 12px; border-radius: 14px; background: rgb(15 12 35 / .74); pointer-events: none; }
+.an3d__vida[hidden] { display: none; }
+.an3d__vida-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 7px; color: #F4F1FF; font: 700 .82rem/1.2 var(--font-sans); }
+.an3d__vida-cab b { color: #FDE68A; font-weight: 800; }
+.an3d__vida-cab span { font-variant-numeric: tabular-nums; }
+.an3d__vida.is-baja .an3d__vida-cab span { color: #FCA5A5; }
+.an3d__vida-barra { position: relative; height: 14px; overflow: hidden; border-radius: 999px; background: rgb(255 255 255 / .1); box-shadow: inset 0 1px 2px rgb(0 0 0 / .45); }
+.an3d__vida-barra i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: inherit; }
+.an3d__vida-sombra { background: rgb(255 255 255 / .5); transition: width .6s ease; }
+.an3d__vida-llena { background: #22C55E; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18), inset 0 2px 0 rgb(255 255 255 / .25); transition: width .18s ease-out; }
+/* El «−1» de cada golpe */
+.an3d__menos { position: absolute; color: #FCA5A5; font: 900 1.05rem/1 var(--font-sans); text-shadow: 0 2px 6px rgb(0 0 0 / .6); pointer-events: none; transform: translate(-50%, 0); animation: an3d-menos .9s ease-out forwards; }
+@keyframes an3d-menos { 0% { opacity: 0; transform: translate(-50%, 0) scale(.8); } 15% { opacity: 1; transform: translate(-50%, -8px) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -44px); } }
 .an3d__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .an3d__lienzo.is-golpe { cursor: pointer; }
 .an3d__cab { position: absolute; top: 18px; left: 22px; right: 22px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; pointer-events: none; }
@@ -232,7 +263,7 @@ html.dark .an-quemar { background: color-mix(in srgb, #F97316 14%, var(--surface
   .an3d__cab { top: 12px; left: 14px; right: 14px; }
   .an3d__cab p { font-size: .8rem; }
 }
-@media (prefers-reduced-motion: reduce) { .an3d__burbuja { animation: none; transform: translate(10px, -100%); } .an3d__testamento li, .an3d__feliz { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .an3d__menos { animation: none; } .an3d__burbuja { animation: none; transform: translate(10px, -100%); } .an3d__testamento li, .an3d__feliz { transition: none; } }
 
 canvas.an-fuegos { position: fixed; inset: 0; z-index: 3001; width: 100vw; height: 100vh; pointer-events: none; }
 

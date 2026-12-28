@@ -2173,6 +2173,8 @@ if (is_file(__DIR__ . '/../help/Tutoriales.php') && Auth::usuario() && !verComo(
             'monigote' => $si('monigote'),
             'cabala'   => $si('cabala'),
             'pirotecnia' => $si('pirotecnia'),
+            // La vida del año viejo (golpes de todos que aguanta)
+            'vida'     => max(100, min(1000000, (int)($c['vida'] ?? 20000))),
         ];
         // El año que llega: el de la fecha final (en enero ya es el que empezó)
         $a['anio'] = (int)substr($a['fin'], 0, 4) ?: ($anio + 1);
